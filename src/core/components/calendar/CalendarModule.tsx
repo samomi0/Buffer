@@ -42,10 +42,29 @@ type CalendarDay = {
   events: CalendarEvent[];
 };
 
+type CalendarEventSpan = {
+  event: CalendarEvent;
+  segmentStart: string;
+  segmentEnd: string;
+  startColumn: number;
+  columnSpan: number;
+  lane: number;
+  startOffsetPercent: number;
+  widthPercent: number;
+  continuesBefore: boolean;
+  continuesAfter: boolean;
+};
+
+type CalendarWeek = {
+  days: CalendarDay[];
+  spans: CalendarEventSpan[];
+  laneCount: number;
+};
+
 type MonthSection = {
   monthKey: string;
   monthDate: Date;
-  days: CalendarDay[];
+  weeks: CalendarWeek[];
 };
 
 const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -598,56 +617,96 @@ export function CalendarModule() {
               }}
             >
               <div className="calendar-month-grid">
-                {section.days.map((day) => {
-                  if (!day.date) {
-                    return (
-                      <div
-                        key={day.key}
-                        className="calendar-grid-cell calendar-grid-cell-empty"
-                      />
-                    );
-                  }
-                  const visibleEvents = day.events.slice(0, MAX_CELL_EVENTS);
-                  const overflowCount = day.events.length - visibleEvents.length;
-                  return (
-                    <div
-                      key={day.key}
-                      className={[
-                        "calendar-grid-cell",
-                        day.key === todayKey ? "today" : "",
-                        day.date.getDay() === 0 ? "weekend-sunday" : "",
-                        day.date.getDay() === 6 ? "weekend-saturday" : "",
-                      ].join(" ").trim()}
-                      onClick={() => openCreateEditor(day.key)}
-                    >
-                      <div className="calendar-grid-dayhead">
-                        <span className="calendar-grid-daynum">{day.date.getDate()}</span>
-                        {day.events.length > 0 && (
-                          <span className="calendar-grid-daycount">{day.events.length}</span>
-                        )}
-                      </div>
+                {section.weeks.map((week, weekIndex) => (
+                  <div
+                    key={`${section.monthKey}-week-${weekIndex}`}
+                    className="calendar-week-row"
+                    style={{ "--span-lanes": week.laneCount } as React.CSSProperties}
+                  >
+                    {week.days.map((day) => {
+                      if (!day.date) {
+                        return (
+                          <div
+                            key={day.key}
+                            className="calendar-grid-cell calendar-grid-cell-empty"
+                          />
+                        );
+                      }
+                      const dayColumn = week.days.indexOf(day);
+                      const hasSpan = week.spans.some(
+                        (span) => dayColumn >= span.startColumn
+                          && dayColumn < span.startColumn + span.columnSpan
+                      );
+                      const cellEvents = day.events.filter(
+                        (event) => (event.endDate ?? event.startDate) === event.startDate
+                      );
+                      const visibleEvents = cellEvents.slice(0, MAX_CELL_EVENTS);
+                      const overflowCount = cellEvents.length - visibleEvents.length;
+                      return (
+                        <div
+                          key={day.key}
+                          className={[
+                            "calendar-grid-cell",
+                            day.key === todayKey ? "today" : "",
+                            day.date.getDay() === 0 ? "weekend-sunday" : "",
+                            day.date.getDay() === 6 ? "weekend-saturday" : "",
+                          ].join(" ").trim()}
+                          onClick={() => openCreateEditor(day.key)}
+                        >
+                          <div className="calendar-grid-dayhead">
+                            <span className="calendar-grid-daynum">{day.date.getDate()}</span>
+                            {day.events.length > 0 && (
+                              <span className="calendar-grid-daycount">{day.events.length}</span>
+                            )}
+                          </div>
 
-                      <div className="calendar-grid-events">
-                        {visibleEvents.map((event) => (
-                          <button
-                            key={`${day.key}-${event.id}`}
-                            className={`calendar-event-pill event-${event.color ?? "blue"}`}
-                            onClick={(mouseEvent) => {
-                              mouseEvent.stopPropagation();
-                              openEditEditor(event);
-                            }}
-                          >
-                            <span>{formatEventChipTime(event, day.key)}</span>
-                            <strong>{event.title}</strong>
-                          </button>
-                        ))}
-                        {overflowCount > 0 && (
-                          <span className="calendar-more-events">还有 {overflowCount} 项</span>
-                        )}
-                      </div>
+                          <div className={`calendar-grid-events ${hasSpan ? "has-span" : ""}`.trim()}>
+                            {visibleEvents.map((event) => (
+                              <button
+                                key={`${day.key}-${event.id}`}
+                                className={`calendar-event-pill event-${event.color ?? "blue"}`}
+                                onClick={(mouseEvent) => {
+                                  mouseEvent.stopPropagation();
+                                  openEditEditor(event);
+                                }}
+                              >
+                                <span>{formatEventChipTime(event, day.key)}</span>
+                                <strong>{event.title}</strong>
+                              </button>
+                            ))}
+                            {overflowCount > 0 && (
+                              <span className="calendar-more-events">还有 {overflowCount} 项</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <div className="calendar-week-spans">
+                      {week.spans.map((span) => (
+                        <button
+                          key={span.event.id}
+                          className={[
+                            "calendar-event-span",
+                            `event-${span.event.color ?? "blue"}`,
+                            span.continuesBefore ? "continues-before" : "",
+                            span.continuesAfter ? "continues-after" : "",
+                          ].join(" ")}
+                          style={{
+                            gridColumn: `${span.startColumn + 1} / span ${span.columnSpan}`,
+                            gridRow: span.lane + 1,
+                            marginLeft: `${span.startOffsetPercent}%`,
+                            width: `${span.widthPercent}%`,
+                          }}
+                          title={span.event.title}
+                          onClick={() => openEditEditor(span.event)}
+                        >
+                          <span>{formatEventSpanTime(span)}</span>
+                          <strong>{span.event.title}</strong>
+                        </button>
+                      ))}
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             </section>
           ))}
@@ -792,10 +851,66 @@ function buildMonthSection(monthDate: Date, events: CalendarEvent[]): MonthSecti
     });
   }
 
+  const weeks: CalendarWeek[] = [];
+  for (let index = 0; index < days.length; index += 7) {
+    const weekDays = days.slice(index, index + 7);
+    const actualDays = weekDays.filter((day) => day.date);
+    const firstKey = actualDays[0]?.key;
+    const lastKey = actualDays[actualDays.length - 1]?.key;
+    const laneEnds: number[] = [];
+    const spans: CalendarEventSpan[] = [];
+
+    if (firstKey && lastKey) {
+      for (const event of sortEvents(events.filter((item) => {
+        const endDate = item.endDate ?? item.startDate;
+        return item.startDate < endDate && item.startDate <= lastKey && endDate >= firstKey;
+      }))) {
+        const eventEnd = event.endDate ?? event.startDate;
+        const segmentStart = event.startDate < firstKey ? firstKey : event.startDate;
+        const segmentEnd = eventEnd > lastKey ? lastKey : eventEnd;
+        const startColumn = weekDays.findIndex((day) => day.key === segmentStart);
+        const endColumn = weekDays.findIndex((day) => day.key === segmentEnd);
+        if (startColumn < 0 || endColumn < startColumn) continue;
+
+        let lane = laneEnds.findIndex((lastColumn) => lastColumn < startColumn);
+        if (lane < 0) lane = laneEnds.length;
+        laneEnds[lane] = endColumn;
+
+        const columnSpan = endColumn - startColumn + 1;
+        const startsHere = event.startDate === segmentStart;
+        const endsHere = eventEnd === segmentEnd;
+        const startFraction = startsHere && event.startTime
+          ? getTimeOfDayFraction(event.startTime, false)
+          : 0;
+        const endFraction = endsHere && event.endTime
+          ? getTimeOfDayFraction(event.endTime, true)
+          : 1;
+        const widthPercent = Math.max(
+          0,
+          (columnSpan - startFraction - (1 - endFraction)) / columnSpan
+        ) * 100;
+        spans.push({
+          event,
+          segmentStart,
+          segmentEnd,
+          startColumn,
+          columnSpan,
+          lane,
+          startOffsetPercent: (startFraction / columnSpan) * 100,
+          widthPercent,
+          continuesBefore: event.startDate < segmentStart,
+          continuesAfter: eventEnd > segmentEnd,
+        });
+      }
+    }
+
+    weeks.push({ days: weekDays, spans, laneCount: laneEnds.length });
+  }
+
   return {
     monthKey: formatMonthKey(monthDate),
     monthDate,
-    days,
+    weeks,
   };
 }
 
@@ -832,6 +947,28 @@ function sortEvents(items: CalendarEvent[]) {
 
 function overlapsDay(event: CalendarEvent, dayKey: string) {
   return event.startDate <= dayKey && (event.endDate ?? event.startDate) >= dayKey;
+}
+
+function getTimeOfDayFraction(time: string, isEnd: boolean) {
+  const [hours, minutes] = time.split(":").map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return isEnd ? 1 : 0;
+  const totalMinutes = Math.min(24 * 60, Math.max(0, hours * 60 + minutes));
+  if (totalMinutes <= 8 * 60) return isEnd ? 1 / 3 : 0;
+  if (totalMinutes <= 16 * 60) return isEnd ? 2 / 3 : 1 / 3;
+  return isEnd ? 1 : 2 / 3;
+}
+
+function formatEventSpanTime(span: CalendarEventSpan) {
+  const { event } = span;
+  const startsHere = event.startDate === span.segmentStart;
+  const endsHere = (event.endDate ?? event.startDate) === span.segmentEnd;
+
+  if (startsHere && endsHere && event.startTime && event.endTime) {
+    return `${event.startTime}-${event.endTime}`;
+  }
+  if (startsHere && event.startTime) return event.startTime;
+  if (endsHere && event.endTime) return event.endTime;
+  return "跨天";
 }
 
 function formatEventChipTime(event: CalendarEvent, dayKey: string) {
