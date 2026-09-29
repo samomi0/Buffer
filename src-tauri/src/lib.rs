@@ -393,6 +393,23 @@ fn write_calendar_events(data_dir: String, json: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn read_calendar_memo(data_dir: String) -> Result<String, String> {
+    let path = PathBuf::from(&data_dir).join("calendar_memo.json");
+    if path.exists() {
+        fs::read_to_string(&path).map_err(|e| e.to_string())
+    } else {
+        Ok(r#"{"version":1,"content":{"type":"doc","content":[]}}"#.to_string())
+    }
+}
+
+#[tauri::command]
+fn write_calendar_memo(data_dir: String, json: String) -> Result<(), String> {
+    serde_json::from_str::<serde_json::Value>(&json).map_err(|e| e.to_string())?;
+    let path = PathBuf::from(&data_dir).join("calendar_memo.json");
+    fs::write(&path, &json).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn get_app_info() -> String {
     serde_json::json!({
         "name": "Buffer",
@@ -807,6 +824,8 @@ pub fn run() {
             write_workbench_settings,
             read_calendar_events,
             write_calendar_events,
+            read_calendar_memo,
+            write_calendar_memo,
             open_dir_with_cmd,
             term_detect_shell,
             term_create,

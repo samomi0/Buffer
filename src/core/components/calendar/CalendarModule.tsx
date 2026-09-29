@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAppStore } from "../../stores/appStore";
 import { syncHolidaysForYear } from "../../lib/holidaySync";
@@ -34,6 +34,12 @@ type EventDraft = {
 type EditorState = {
   open: boolean;
   draft: EventDraft;
+};
+
+type CalendarMemoFile = {
+  version: number;
+  content: object;
+  updatedAt?: string;
 };
 
 type CalendarDay = {
@@ -98,6 +104,12 @@ export function CalendarModule() {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [memoContent, setMemoContent] = useState<object>(initialContent());
+  const [memoOpen, setMemoOpen] = useState(false);
+  const [memoDraft, setMemoDraft] = useState<object>(initialContent());
+  const [memoDirty, setMemoDirty] = useState(false);
+  const [memoSaving, setMemoSaving] = useState(false);
+  const [memoError, setMemoError] = useState<string | null>(null);
   const [devlogCounts, setDevlogCounts] = useState<Record<string, number>>({});
   const [months, setMonths] = useState(() =>
     createMonthWindow(initialMonth, MONTH_WINDOW_BEFORE, MONTH_WINDOW_AFTER)
@@ -129,6 +141,23 @@ export function CalendarModule() {
       }
     }
     load();
+  }, [dataDir]);
+
+  useEffect(() => {
+    async function loadMemo() {
+      if (!dataDir) {
+        setMemoContent(initialContent());
+        return;
+      }
+      try {
+        const raw = await invoke<string>("read_calendar_memo", { dataDir });
+        const parsed = JSON.parse(raw) as Partial<CalendarMemoFile>;
+        setMemoContent(normalizeMemoContent(parsed.content));
+      } catch {
+        setMemoContent(initialContent());
+      }
+    }
+    loadMemo();
   }, [dataDir]);
 
   // 自动同步当年节假日：每年 1 月 1 日后，若当年假日事件尚未创建则从 APIsBO 拉取
@@ -252,18 +281,19 @@ export function CalendarModule() {
   }, [initialMonth, months]);
 
   useEffect(() => {
-    if (!editor.open) {
+    if (!editor.open && !memoOpen) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        closeEditor();
+        if (memoOpen) closeMemo();
+        else closeEditor();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [editor.open, saving]);
+  }, [editor.open, memoOpen, saving, memoSaving]);
 
   const persistEvents = async (nextEvents: CalendarEvent[]) => {
     const normalized = normalizeEvents(nextEvents);
@@ -389,11 +419,13 @@ export function CalendarModule() {
   };
 
   const openCreateEditor = (date: string) => {
+    setMemoOpen(false);
     setEditor({ open: true, draft: createDraft(date) });
     setSaveError(null);
   };
 
   const openEditEditor = (event: CalendarEvent) => {
+    setMemoOpen(false);
     let notesObj: object;
     const raw = event.notes;
     if (isTipTapDoc(raw)) {
@@ -422,6 +454,57 @@ export function CalendarModule() {
   const closeEditor = () => {
     if (saving) return;
     setEditor((current) => ({ ...current, open: false }));
+  };
+
+  const openMemo = () => {
+    setEditor((current) => ({ ...current, open: false }));
+    setMemoDraft(memoContent);
+    setMemoDirty(false);
+    setMemoError(null);
+    setMemoOpen(true);
+  };
+
+  const closeMemo = () => {
+    if (memoSaving) return;
+    setMemoOpen(false);
+  };
+
+  const persistMemo = async (content: object) => {
+    if (!dataDir) return false;
+    setMemoSaving(true);
+    setMemoError(null);
+    const nextMemo: CalendarMemoFile = {
+      version: 1,
+      content,
+      updatedAt: new Date().toISOString(),
+    };
+    try {
+      await invoke("write_calendar_memo", {
+        dataDir,
+        json: JSON.stringify(nextMemo, null, 2),
+      });
+      setMemoContent(content);
+      setMemoDirty(false);
+      return true;
+    } catch (error) {
+      setMemoError(String(error));
+      return false;
+    } finally {
+      setMemoSaving(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!memoOpen || !memoDirty || !dataDir) return;
+    const timer = window.setTimeout(() => {
+      void persistMemo(memoDraft);
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [dataDir, memoDirty, memoDraft, memoOpen]);
+
+  const handleMemoSave = async () => {
+    const saved = await persistMemo(memoDraft);
+    if (saved) setMemoOpen(false);
   };
 
   const updateDraft = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) => {
@@ -476,6 +559,8 @@ export function CalendarModule() {
     await persistEvents(events.filter((event) => event.id !== editor.draft.id));
     setEditor((current) => ({ ...current, open: false }));
   };
+
+  const memoPreview = renderMemoPreview(memoContent);
 
   return (
     <section className="calendar-shell" ref={shellRef}>
@@ -540,6 +625,28 @@ export function CalendarModule() {
                 </button>
               );
             })}
+          </div>
+        </div>
+
+        <div
+          className="calendar-memo frosted"
+          role="button"
+          tabIndex={0}
+          onClick={openMemo}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              openMemo();
+            }
+          }}
+        >
+          {memoPreview && (
+            <span className="calendar-memo-logo" aria-hidden="true">
+              <MemoLogoIcon />
+            </span>
+          )}
+          <div className={`calendar-memo-preview ${memoPreview ? "has-content" : ""}`}>
+            {memoPreview ?? <span className="calendar-memo-empty">随手记</span>}
           </div>
         </div>
 
@@ -815,6 +922,39 @@ export function CalendarModule() {
           </div>
         </div>
       )}
+
+      {memoOpen && (
+        <div className="calendar-modal-backdrop" onClick={closeMemo}>
+          <div className="calendar-modal calendar-memo-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="calendar-modal-header">
+              <h3>随手记</h3>
+              <button className="calendar-modal-close" onClick={closeMemo}>
+                <CloseIcon />
+              </button>
+            </div>
+
+            <div className="calendar-memo-editor">
+              <RichTextEditor
+                initialContent={memoDraft}
+                onChange={(content) => {
+                  setMemoDraft(content);
+                  setMemoDirty(true);
+                }}
+                placeholder="写下此刻想到的事…"
+              />
+            </div>
+            {memoError && <div className="calendar-error">{memoError}</div>}
+            <div className="calendar-modal-actions">
+              <button className="calendar-ghost-btn" onClick={closeMemo} disabled={memoSaving}>
+                取消
+              </button>
+              <button className="calendar-primary-btn" onClick={handleMemoSave} disabled={memoSaving}>
+                {memoSaving ? "保存中..." : "保存"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -1039,6 +1179,69 @@ function initialContent(): object {
   return { type: "doc", content: [] };
 }
 
+function normalizeMemoContent(value: unknown): object {
+  if (isTipTapDoc(value)) return value;
+  if (typeof value === "string" && value.trim()) return plainTextToTipTapJSON(value);
+  return initialContent();
+}
+
+function renderMemoPreview(doc: unknown): ReactNode | null {
+  if (!isTipTapDoc(doc)) return null;
+  const document = doc as { content: unknown[] };
+  if (document.content.length === 0) return null;
+
+  const renderNode = (node: unknown, key: string): ReactNode => {
+    if (!node || typeof node !== "object") return null;
+    const value = node as {
+      type?: string;
+      text?: string;
+      content?: unknown[];
+      marks?: { type?: string; attrs?: Record<string, unknown> }[];
+    };
+    if (value.type === "text") {
+      let content: ReactNode = value.text ?? "";
+      for (const [index, mark] of (value.marks ?? []).entries()) {
+        const markKey = `${key}-mark-${index}`;
+        if (mark.type === "bold") content = <strong key={markKey}>{content}</strong>;
+        else if (mark.type === "italic") content = <em key={markKey}>{content}</em>;
+        else if (mark.type === "underline") content = <u key={markKey}>{content}</u>;
+        else if (mark.type === "strike") content = <s key={markKey}>{content}</s>;
+        else if (mark.type === "code") content = <code key={markKey}>{content}</code>;
+        else if (mark.type === "link") content = <span className="calendar-memo-link" key={markKey}>{content}</span>;
+        else if (mark.type === "textStyle" && mark.attrs?.color) {
+          content = <span style={{ color: String(mark.attrs.color) }} key={markKey}>{content}</span>;
+        }
+      }
+      return <span key={key}>{content}</span>;
+    }
+    if (value.type === "hardBreak") return <br key={key} />;
+
+    const children = (value.content ?? []).map((child, index) => renderNode(child, `${key}-${index}`));
+    switch (value.type) {
+      case "paragraph":
+        return <p key={key}>{children}</p>;
+      case "heading":
+        return <div className="calendar-memo-heading" key={key}>{children}</div>;
+      case "bulletList":
+        return <ul key={key}>{children}</ul>;
+      case "orderedList":
+        return <ol key={key}>{children}</ol>;
+      case "listItem":
+        return <li key={key}>{children}</li>;
+      case "blockquote":
+        return <blockquote key={key}>{children}</blockquote>;
+      case "codeBlock":
+        return <pre key={key}><code>{children}</code></pre>;
+      case "horizontalRule":
+        return <hr key={key} />;
+      default:
+        return <span key={key}>{children}</span>;
+    }
+  };
+
+  return <>{document.content.map((node, index) => renderNode(node, `memo-${index}`))}</>;
+}
+
 function createDraft(date: string): EventDraft {
   return {
     title: "",
@@ -1140,6 +1343,17 @@ function CloseIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
       <path d="M18 6L6 18M6 6l12 12" />
+    </svg>
+  );
+}
+
+function MemoLogoIcon() {
+  return (
+    <svg width="58" height="58" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 6h17l7 7v25H12a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3Z" fill="currentColor" fillOpacity="0.08" />
+      <path d="M29 6v7h7M14 20h14M14 25h10M14 30h7" />
+      <path d="m27.5 35.5 9.2-9.2 3.4 3.4-9.2 9.2-4.6 1.2z" fill="currentColor" fillOpacity="0.14" />
+      <path d="m36.1 27.4 2.1 2.1" />
     </svg>
   );
 }

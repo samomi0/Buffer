@@ -111,6 +111,158 @@
   color: var(--text-tertiary);
 }
 
+.calendar-memo {
+  display: flex;
+  flex: 0 1 32%;
+  flex-direction: column;
+  min-height: 190px;
+  max-height: 320px;
+  padding: 0;
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  cursor: pointer;
+  background: rgba(var(--card-rgb), 0.68);
+  backdrop-filter: blur(10px) saturate(1.04);
+  -webkit-backdrop-filter: blur(10px) saturate(1.04);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 1px 0 0 rgba(255, 255, 255, 0.12),
+    inset -1px 0 0 rgba(32, 52, 78, 0.1),
+    inset 0 -1px 0 rgba(32, 52, 78, 0.14);
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease, backdrop-filter 180ms ease;
+}
+
+.calendar-memo-logo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: inline-flex;
+  width: 58px;
+  height: 58px;
+  color: var(--accent);
+  opacity: 0.58;
+  pointer-events: none;
+  transition: opacity 100ms ease, transform 100ms ease;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 2px 7px rgba(32, 52, 78, 0.1));
+}
+
+.calendar-memo:hover {
+  border-color: rgba(59, 130, 246, 0.5);
+  background: rgba(var(--card-rgb), 0.74);
+  backdrop-filter: blur(14px) saturate(1.1);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.2),
+    inset 0 0 26px rgba(59, 130, 246, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 1px 0 0 rgba(255, 255, 255, 0.18),
+    inset -1px 0 0 rgba(32, 52, 78, 0.12),
+    inset 0 -1px 0 rgba(32, 52, 78, 0.16);
+}
+
+.calendar-memo:focus-visible {
+  border-color: rgba(59, 130, 246, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.2),
+    inset 0 0 26px rgba(59, 130, 246, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 1px 0 0 rgba(255, 255, 255, 0.18),
+    inset -1px 0 0 rgba(32, 52, 78, 0.12),
+    inset 0 -1px 0 rgba(32, 52, 78, 0.16);
+  outline: none;
+}
+
+.calendar-memo:active {
+  box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.28),
+    inset 0 0 34px rgba(59, 130, 246, 0.11);
+}
+
+.calendar-memo-preview {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 0;
+  padding: 14px 16px;
+  background: transparent;
+  color: var(--text-body);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  filter: none;
+  transition: filter 100ms ease;
+}
+
+.calendar-memo-preview.has-content {
+  filter: blur(6px);
+}
+
+.calendar-memo:hover .calendar-memo-preview.has-content {
+  filter: blur(0);
+}
+
+.calendar-memo:hover .calendar-memo-logo {
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(0.82);
+}
+
+.calendar-memo-preview p {
+  margin: 0 0 8px;
+}
+
+.calendar-memo-preview p:last-child {
+  margin-bottom: 0;
+}
+
+.calendar-memo-preview ul,
+.calendar-memo-preview ol {
+  margin: 0 0 8px;
+  padding-left: 22px;
+}
+
+.calendar-memo-preview blockquote {
+  margin: 0 0 8px;
+  padding-left: 10px;
+  border-left: 3px solid rgba(59, 130, 246, 0.35);
+  color: var(--text-tertiary);
+}
+
+.calendar-memo-preview pre {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: rgba(var(--ink-rgb), 0.06);
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+}
+
+.calendar-memo-preview hr {
+  border: 0;
+  border-top: 1px solid var(--border-line);
+}
+
+.calendar-memo-heading {
+  margin-bottom: 8px;
+  color: var(--text-strong);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.calendar-memo-link {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.calendar-memo-empty {
+  color: var(--text-faint);
+}
+
 .calendar-upcoming-add {
   display: inline-flex;
   align-items: center;
@@ -934,6 +1086,28 @@
 .calendar-rich-editor .rich-editor-content .ProseMirror {
   font-size: 13px;
   padding: 10px 12px;
+}
+
+.calendar-memo-modal {
+  width: min(820px, calc(100vw - 32px));
+}
+
+.calendar-memo-editor {
+  height: min(58vh, 560px);
+  min-height: 280px;
+  overflow: hidden;
+  border: 1px solid rgba(var(--dashed-rgb), 0.95);
+  border-radius: 12px;
+  background: rgba(var(--card-rgb), 0.95);
+}
+
+.calendar-memo-editor .rich-editor-wrapper {
+  height: 100%;
+}
+
+.calendar-memo-editor .rich-editor-content .ProseMirror {
+  min-height: 100%;
+  padding: 14px 16px;
 }
 
 /* ── 周报灯箱 ──────────────────────────────────────────────────── */
