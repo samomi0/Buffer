@@ -17,20 +17,45 @@
   min-height: 0;
 }
 
-/* 左上角小日历已隐藏（代码保留），左侧栏改为只展示“最近事件” */
+/* 左上角小日历已隐藏（代码保留），左侧栏用于展示随手记与「快速打开」 */
 .calendar-sidebar-card {
   display: none;
 }
 
+/* 面板/卡片：半透明玻璃底 + 顶部柔光 + 发丝描边 + 四边倒角内阴影（同随手记）+ 分层投影 */
 .frosted {
-  background: var(--bg-card);
-  border: 1px solid var(--border-line);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 42%),
+    rgba(var(--card-rgb), 0.78);
+  border: 1px solid rgba(var(--ink-rgb), 0.07);
+  backdrop-filter: blur(14px) saturate(1.06);
+  -webkit-backdrop-filter: blur(14px) saturate(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.62),
+    inset 1px 0 0 rgba(255, 255, 255, 0.2),
+    inset -1px 0 0 rgba(32, 52, 78, 0.06),
+    inset 0 -1px 0 rgba(32, 52, 78, 0.09),
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 12px 28px -14px rgba(15, 23, 42, 0.2);
+}
+
+[data-theme="dark"] .frosted {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 42%),
+    rgba(var(--card-rgb), 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 1px 0 0 rgba(255, 255, 255, 0.03),
+    inset -1px 0 0 rgba(0, 0, 0, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 1px 2px rgba(0, 0, 0, 0.32),
+    0 14px 32px -14px rgba(0, 0, 0, 0.6);
 }
 
 .calendar-sidebar-card,
 .calendar-quickopen,
 .calendar-main {
-  border-radius: 16px;
+  border-radius: 18px;
   overflow: hidden;
 }
 
@@ -119,7 +144,7 @@
   max-height: 320px;
   padding: 0;
   position: relative;
-  border-radius: 16px;
+  border-radius: 18px;
   overflow: hidden;
   cursor: pointer;
   background: rgba(var(--card-rgb), 0.68);
@@ -269,17 +294,29 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border: none;
-  background: transparent;
+  border: 1px solid rgba(var(--ink-rgb), 0.06);
+  background: rgba(var(--ink-rgb), 0.045);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: background var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast), box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .calendar-quickopen-add:hover {
-  background: var(--bg-hover);
+  background: rgba(var(--ink-rgb), 0.1);
+  border-color: rgba(var(--ink-rgb), 0.1);
   color: var(--accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 3px 8px -3px rgba(15, 23, 42, 0.24);
+  transform: translateY(-1px);
+}
+
+.calendar-quickopen-add:active {
+  transform: translateY(0) scale(0.96);
 }
 
 .calendar-year {
@@ -411,21 +448,30 @@
   padding: 1px 4px 10px 1px;
 }
 
-/* 快速打开按钮：整体用项目颜色着色（底色 + 描边 + 左侧色条 + 文字），
-   紧凑但优先保证条目之间的区分度；高度按舒适点击区（32px）取，避免过于扁平 */
+/* 快速打开按钮：磨砂玻璃质感 + 项目色整体淡染（不额外加边缘强调色），
+   高度按舒适点击区（32px）取，避免过于扁平 */
 .quickopen-item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   min-width: 0;
   min-height: 32px;
-  padding: 6px 10px 6px 7px;
-  border: 1px solid color-mix(in srgb, var(--quickopen-color, var(--accent)) 32%, transparent);
-  border-left: 3px solid var(--quickopen-color, var(--accent));
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--quickopen-color, var(--accent)) 12%, transparent);
-  color: color-mix(in srgb, var(--quickopen-color, var(--accent)) 80%, var(--text-strong));
+  padding: 6px 11px;
+  border: 1px solid color-mix(in srgb, var(--quickopen-color, var(--accent)) 26%, transparent);
+  border-radius: 10px;
+  /* 上亮下透的斜向高光 + 项目色淡染，构成玻璃面 */
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 62%),
+    color-mix(in srgb, var(--quickopen-color, var(--accent)) 13%, transparent);
+  backdrop-filter: blur(10px) saturate(1.1);
+  -webkit-backdrop-filter: blur(10px) saturate(1.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(32, 52, 78, 0.06),
+    0 1px 2px rgba(32, 52, 78, 0.07);
+  color: color-mix(in srgb, var(--quickopen-color, var(--accent)) 78%, var(--text-strong));
   font-family: var(--font-ui);
   font-size: 12px;
   font-weight: 600;
@@ -434,18 +480,26 @@
   text-align: left;
   user-select: none;
   transition: background var(--transition-fast), border-color var(--transition-fast),
-    transform var(--transition-fast);
+    box-shadow var(--transition-fast), transform var(--transition-fast);
 }
 
 .quickopen-item:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--quickopen-color, var(--accent)) 20%, transparent);
-  border-color: color-mix(in srgb, var(--quickopen-color, var(--accent)) 50%, transparent);
-  border-left-color: var(--quickopen-color, var(--accent));
-  transform: translateX(2px);
+  border-color: color-mix(in srgb, var(--quickopen-color, var(--accent)) 46%, transparent);
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 62%),
+    color-mix(in srgb, var(--quickopen-color, var(--accent)) 21%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.46),
+    inset 0 0 18px color-mix(in srgb, var(--quickopen-color, var(--accent)) 9%, transparent),
+    0 6px 14px rgba(32, 52, 78, 0.13);
+  transform: translateY(-1px);
 }
 
 .quickopen-item:active:not(:disabled) {
-  transform: translateX(2px) scale(0.99);
+  transform: translateY(0) scale(0.99);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 2px 6px rgba(32, 52, 78, 0.12);
 }
 
 .quickopen-item:disabled {
@@ -480,6 +534,24 @@
   min-width: 0;
   min-height: 0;
   padding-top: 14px;
+  /* 玻璃层次：页面 → 卡片(.frosted) → 日期格，逐层更透更亮一档 */
+  --grid-line: rgba(var(--ink-rgb), 0.07);
+  --cell-fill: rgba(var(--card-rgb), 0.5);
+  --cell-fill-hover: rgba(var(--chip-rgb), 0.72);
+  --cell-fill-empty: rgba(var(--subtle-rgb), 0.5);
+  /* 日期格的玻璃棱线（上受光 / 下收暗） */
+  --cell-rim: rgba(255, 255, 255, 0.5);
+  --cell-rim-hover: rgba(255, 255, 255, 0.72);
+  --cell-shade: rgba(32, 52, 78, 0.035);
+}
+
+[data-theme="dark"] .calendar-main {
+  --cell-fill: rgba(255, 255, 255, 0.03);
+  --cell-fill-hover: rgba(255, 255, 255, 0.065);
+  --cell-fill-empty: rgba(255, 255, 255, 0.012);
+  --cell-rim: rgba(255, 255, 255, 0.05);
+  --cell-rim-hover: rgba(255, 255, 255, 0.09);
+  --cell-shade: rgba(0, 0, 0, 0.2);
 }
 
 /* ── 右侧日历顶部标题栏（与左侧小日历头部等高对齐） ─────────── */
@@ -489,6 +561,7 @@
   justify-content: space-between;
   gap: 8px;
   padding-bottom: 16px;
+  border-bottom: 1px solid rgba(var(--ink-rgb), 0.06);
   flex-shrink: 0;
 }
 
@@ -511,17 +584,30 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border: none;
-  background: transparent;
+  border: 1px solid rgba(var(--ink-rgb), 0.06);
+  background: rgba(var(--ink-rgb), 0.045);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: background var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast), box-shadow var(--transition-fast),
+    transform var(--transition-fast);
 }
 
 .calendar-main-nav button:hover {
-  background: var(--bg-hover);
+  background: rgba(var(--ink-rgb), 0.1);
+  border-color: rgba(var(--ink-rgb), 0.1);
   color: var(--text);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 3px 8px -3px rgba(15, 23, 42, 0.24);
+  transform: translateY(-1px);
+}
+
+.calendar-main-nav button:active {
+  transform: translateY(0) scale(0.96);
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.16);
 }
 
 .calendar-main-today-btn {
@@ -557,7 +643,7 @@
 .calendar-grid-weekdays {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  padding: 0 0 10px;
+  padding: 10px 0;
   font-size: 12px;
   color: var(--text-faint);
 }
@@ -589,9 +675,8 @@
 .calendar-month-grid {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--border-line);
-  border-left: 1px solid var(--border-line);
-  background: rgba(var(--card-rgb), 0.68);
+  border-top: 1px solid var(--grid-line);
+  border-left: 1px solid var(--grid-line);
 }
 
 .calendar-month-section:not(.is-first) .calendar-month-grid {
@@ -610,31 +695,40 @@
   flex-direction: column;
   min-height: var(--row-h, 104px);
   padding: 8px 8px 10px;
-  border-right: 1px solid var(--border-line);
-  border-bottom: 1px solid var(--border-line);
-  background: rgba(var(--card-rgb), 0.9);
+  border-right: 1px solid var(--grid-line);
+  border-bottom: 1px solid var(--grid-line);
+  background: var(--cell-fill);
+  box-shadow:
+    inset 0 1px 0 var(--cell-rim),
+    inset 0 -1px 0 var(--cell-shade);
   cursor: pointer;
-  transition: background 0.18s ease;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
 }
 
 .calendar-grid-cell:hover {
-  background: rgba(var(--chip-rgb), 0.84);
+  background: var(--cell-fill-hover);
+  box-shadow:
+    inset 0 1px 0 var(--cell-rim-hover),
+    inset 0 0 0 1px rgba(var(--accent-tint-rgb), 0.14),
+    inset 0 -1px 0 var(--cell-shade);
 }
 
 .calendar-grid-cell.muted {
   background: rgba(var(--subtle-rgb), 0.96);
 }
 
-/* 今天：清晰的底色 + 数字背后徽章即可，不加外描边 */
+/* 今天：在格子透明底之上再叠一层主题色，避免比相邻格更“透” */
 .calendar-grid-cell.today {
-  background: rgba(var(--accent-tint-rgb), 0.16);
+  background:
+    linear-gradient(rgba(var(--accent-tint-rgb), 0.16), rgba(var(--accent-tint-rgb), 0.16)),
+    var(--cell-fill);
 }
 
 .calendar-grid-cell-empty {
   min-height: var(--row-h, 104px);
-  border-right: 1px solid var(--border-line);
-  border-bottom: 1px solid var(--border-line);
-  background: rgba(var(--subtle-rgb), 0.76);
+  border-right: 1px solid var(--grid-line);
+  border-bottom: 1px solid var(--grid-line);
+  background: var(--cell-fill-empty);
 }
 
 .calendar-grid-dayhead {
@@ -669,6 +763,7 @@
   border-radius: 8px;
   padding: 1px 7px;
   font-weight: 700;
+  box-shadow: 0 2px 7px -2px rgba(var(--accent-tint-rgb), 0.55);
 }
 
 .calendar-grid-daycount {
@@ -680,8 +775,10 @@
   padding: 0 6px;
   border-radius: 999px;
   background: rgba(var(--ink-rgb), 0.05);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
   color: var(--text-tertiary);
   font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .calendar-grid-events {
@@ -706,6 +803,24 @@
   pointer-events: none;
 }
 
+/* 事件条顶部柔光：内容上提到 ::before 之上，形成玻璃面 */
+.calendar-event-pill::before,
+.calendar-event-span::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 58%);
+  pointer-events: none;
+}
+
+.calendar-event-pill > *,
+.calendar-event-span > * {
+  position: relative;
+  z-index: 1;
+}
+
 .calendar-event-span {
   display: flex;
   align-items: center;
@@ -717,6 +832,7 @@
   border-radius: 7px;
   text-align: left;
   cursor: pointer;
+  position: relative;
   transition: filter 0.18s ease;
   pointer-events: auto;
 }
@@ -733,8 +849,14 @@
 
 .calendar-event-span span {
   flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(var(--card-rgb), 0.55);
+  box-shadow: inset 0 0 0 1px rgba(var(--ink2-rgb), 0.06);
   font-size: 10px;
-  color: rgba(var(--ink2-rgb), 0.68);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--ink2-rgb), 0.74);
 }
 
 .calendar-event-span:hover {
@@ -762,6 +884,7 @@
   width: 100%;
   text-align: left;
   cursor: pointer;
+  position: relative;
   transition: filter 0.18s ease;
 }
 
@@ -801,8 +924,14 @@
 
 .calendar-event-pill span {
   flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(var(--card-rgb), 0.55);
+  box-shadow: inset 0 0 0 1px rgba(var(--ink2-rgb), 0.06);
   font-size: 10px;
-  color: rgba(var(--ink2-rgb), 0.68);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(var(--ink2-rgb), 0.74);
 }
 
 .calendar-more-events {

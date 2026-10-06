@@ -2,7 +2,11 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--bg-root);
+  /* 极淡的主题色底光：给上层玻璃卡片/日期格提供可透出的层次 */
+  background:
+    radial-gradient(1100px 520px at 12% -12%, rgba(var(--accent-tint-rgb), 0.08), transparent 60%),
+    radial-gradient(900px 460px at 92% 2%, rgba(var(--accent-tint-rgb), 0.05), transparent 62%),
+    var(--bg-root);
   overflow: auto;
   animation: fadeIn 0.25s ease;
 }
