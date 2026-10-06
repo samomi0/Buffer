@@ -28,14 +28,14 @@
 }
 
 .calendar-sidebar-card,
-.calendar-upcoming,
+.calendar-quickopen,
 .calendar-main {
   border-radius: 16px;
   overflow: hidden;
 }
 
 .calendar-sidebar-card,
-.calendar-upcoming,
+.calendar-quickopen,
 .calendar-main {
   padding: 18px;
 }
@@ -45,13 +45,13 @@
 }
 
 .calendar-sidebar-header,
-.calendar-upcoming-head {
+.calendar-quickopen-head {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.calendar-upcoming-btn-group {
+.calendar-quickopen-btn-group {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -105,7 +105,7 @@
   color: var(--text);
 }
 
-.calendar-upcoming-head h3 {
+.calendar-quickopen-head h3 {
   font-size: 14px;
   font-weight: 600;
   color: var(--text-tertiary);
@@ -263,7 +263,7 @@
   color: var(--text-faint);
 }
 
-.calendar-upcoming-add {
+.calendar-quickopen-add {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -277,7 +277,7 @@
   transition: background var(--transition-fast), color var(--transition-fast);
 }
 
-.calendar-upcoming-add:hover {
+.calendar-quickopen-add:hover {
   background: var(--bg-hover);
   color: var(--accent);
 }
@@ -392,82 +392,82 @@
   font-weight: 600;
 }
 
-.calendar-upcoming {
+.calendar-quickopen {
   display: flex;
   flex-direction: column;
   flex: 1;
   min-height: 0;
 }
 
-.calendar-upcoming-list {
-  display: flex;
-  flex-direction: column;
+.calendar-quickopen-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
   flex: 1;
-  gap: 10px;
-  margin-top: 10px;
+  min-height: 0;
+  gap: 6px;
+  margin-top: 12px;
   overflow-y: auto;
-  padding-right: 4px;
-  padding-bottom: 10px;
+  padding: 1px 4px 10px 1px;
 }
 
-.event-card {
+/* 快速打开按钮：整体用项目颜色着色（底色 + 描边 + 左侧色条 + 文字），
+   紧凑但优先保证条目之间的区分度；高度按舒适点击区（32px）取，避免过于扁平 */
+.quickopen-item {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
   width: 100%;
-  padding: 12px 14px;
-  border: none;
-  border-radius: 14px;
-  background: rgba(var(--card-rgb), 0.72);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.08);
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 10px 6px 7px;
+  border: 1px solid color-mix(in srgb, var(--quickopen-color, var(--accent)) 32%, transparent);
+  border-left: 3px solid var(--quickopen-color, var(--accent));
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--quickopen-color, var(--accent)) 12%, transparent);
+  color: color-mix(in srgb, var(--quickopen-color, var(--accent)) 80%, var(--text-strong));
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
   cursor: pointer;
   text-align: left;
-  transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+  user-select: none;
+  transition: background var(--transition-fast), border-color var(--transition-fast),
+    transform var(--transition-fast);
 }
 
-.event-card:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
-  filter: brightness(0.99);
+.quickopen-item:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--quickopen-color, var(--accent)) 20%, transparent);
+  border-color: color-mix(in srgb, var(--quickopen-color, var(--accent)) 50%, transparent);
+  border-left-color: var(--quickopen-color, var(--accent));
+  transform: translateX(2px);
 }
 
-.event-card-meta {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: rgba(var(--ink2-rgb), 0.62);
+.quickopen-item:active:not(:disabled) {
+  transform: translateX(2px) scale(0.99);
 }
 
-.calendar-event-countdown {
-  flex-shrink: 0;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(var(--ink-rgb), 0.05);
-  color: var(--text-tertiary);
+.quickopen-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-.event-card strong {
-  font-size: 13px;
-  color: var(--text-strong);
-}
-
-.calendar-event-time {
-  font-size: 11px;
-  color: rgba(var(--ink2-rgb), 0.62);
-}
-
-.event-card p {
-  font-size: 11px;
-  color: rgba(var(--ink2-rgb), 0.64);
-  line-height: 1.5;
+.quickopen-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .calendar-empty-state {
-  padding: 18px 14px;
-  border-radius: 14px;
-  background: rgba(var(--card-rgb), 0.6);
-  color: var(--text-tertiary);
-  font-size: 12px;
+  grid-column: 1 / -1;
+  padding: 10px 12px;
+  border: 1px dashed var(--border-line);
+  border-radius: 8px;
+  color: var(--text-faint);
+  font-size: 11.5px;
   line-height: 1.6;
 }
 
@@ -536,6 +536,18 @@
 
 .calendar-main-today-btn:hover {
   background: rgba(59, 130, 246, 0.14) !important;
+}
+
+/* 顶部导航中的「新建事件」按钮（位于时间切换按钮左侧） */
+.calendar-main-nav .calendar-main-add-btn {
+  margin-right: 6px;
+  color: var(--accent);
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.calendar-main-nav .calendar-main-add-btn:hover {
+  color: var(--accent-hover);
+  background: rgba(59, 130, 246, 0.16);
 }
 
 .calendar-nav {
@@ -1057,7 +1069,7 @@
     width: 100% !important;
   }
 
-  .calendar-upcoming {
+  .calendar-quickopen {
     min-height: 240px;
   }
 }

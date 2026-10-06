@@ -409,6 +409,25 @@ fn write_calendar_memo(data_dir: String, json: String) -> Result<(), String> {
     fs::write(&path, &json).map_err(|e| e.to_string())
 }
 
+// ── 快速打开命令（独立于开发手记标签） ──────────────────────────────
+
+#[tauri::command]
+fn read_quick_open(data_dir: String) -> Result<String, String> {
+    let path = PathBuf::from(&data_dir).join("quick_open.json");
+    if path.exists() {
+        fs::read_to_string(&path).map_err(|e| e.to_string())
+    } else {
+        Ok(r#"{"version":1,"items":[],"stats":{}}"#.to_string())
+    }
+}
+
+#[tauri::command]
+fn write_quick_open(data_dir: String, json: String) -> Result<(), String> {
+    serde_json::from_str::<serde_json::Value>(&json).map_err(|e| e.to_string())?;
+    let path = PathBuf::from(&data_dir).join("quick_open.json");
+    fs::write(&path, &json).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn get_app_info() -> String {
     serde_json::json!({
@@ -826,6 +845,8 @@ pub fn run() {
             write_calendar_events,
             read_calendar_memo,
             write_calendar_memo,
+            read_quick_open,
+            write_quick_open,
             open_dir_with_cmd,
             term_detect_shell,
             term_create,

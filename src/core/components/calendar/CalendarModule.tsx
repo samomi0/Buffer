@@ -3,7 +3,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { useAppStore } from "../../stores/appStore";
 import { syncHolidaysForYear } from "../../lib/holidaySync";
 import { RichTextEditor } from "../RichTextEditor";
-import { plainTextToTipTapJSON, tipTapToPlainText, isTipTapDoc } from "../../lib/richTextMigration";
+import { plainTextToTipTapJSON, isTipTapDoc } from "../../lib/richTextMigration";
+import { loadTags, loadQuickOpenStore, saveQuickOpenStore } from "../../../modules/devlog/useDevlog";
+import type { DevlogTag, QuickOpenItem, QuickOpenStats } from "../../../modules/devlog/devlog.types";
+import { QuickOpenModal } from "./QuickOpenModal";
 import "./CalendarModule.css";
 
 type EventColor = "red" | "blue" | "green" | "orange" | "purple" | "teal" | "pink" | "cyan" | "holiday" | "workday";
@@ -73,6 +76,39 @@ type MonthSection = {
   weeks: CalendarWeek[];
 };
 
+/** 「快速打开」面板条目：合并开发手记标签与独立创建的项目 */
+type QuickOpenEntry = {
+  key: string;
+  /** 访问统计的存储键（tag:<标签id> / item:<项目id>） */
+  statKey: string;
+  id: string;
+  name: string;
+  dir: string;
+  color: string;
+  /** true = 日历页独立创建的项目（可在此编辑/删除） */
+  local: boolean;
+};
+
+function tagStatKey(id: string) {
+  return `tag:${id}`;
+}
+
+function itemStatKey(id: string) {
+  return `item:${id}`;
+}
+
+/** 常用的排前：先按打开次数降序，次数相同按最近打开时间降序，否则保持原有顺序 */
+function sortQuickOpenEntries(
+  entries: QuickOpenEntry[],
+  stats: Record<string, QuickOpenStats>
+): QuickOpenEntry[] {
+  return [...entries].sort((a, b) => {
+    const countDiff = (stats[b.statKey]?.count ?? 0) - (stats[a.statKey]?.count ?? 0);
+    if (countDiff !== 0) return countDiff;
+    return (stats[b.statKey]?.lastAt ?? "").localeCompare(stats[a.statKey]?.lastAt ?? "");
+  });
+}
+
 const WEEKDAY_LABELS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const MINI_WEEKDAY_LABELS = ["日", "一", "二", "三", "四", "五", "六"];
 const MONTH_NAMES = [
@@ -88,6 +124,7 @@ export function CalendarModule() {
   const dataDir = useAppStore((s) => s.dataDir);
   const pushTool = useAppStore((s) => s.pushTool);
   const setDevlogDateFilter = useAppStore((s) => s.setDevlogDateFilter);
+  const devlogOpenCmd = useAppStore((s) => s.devlogOpenCmd);
 
   // today 每分钟刷新一次，保证跨夜后日期与倒计时正确
   const [today, setToday] = useState(() => startOfDay(new Date()));
@@ -111,6 +148,13 @@ export function CalendarModule() {
   const [memoSaving, setMemoSaving] = useState(false);
   const [memoError, setMemoError] = useState<string | null>(null);
   const [devlogCounts, setDevlogCounts] = useState<Record<string, number>>({});
+  const [devlogQuickTags, setDevlogQuickTags] = useState<DevlogTag[]>([]);
+  const [quickItems, setQuickItems] = useState<QuickOpenItem[]>([]);
+  const [quickStats, setQuickStats] = useState<Record<string, QuickOpenStats>>({});
+  const [quickEditor, setQuickEditor] = useState<{ open: boolean; item: QuickOpenItem | null }>({
+    open: false,
+    item: null,
+  });
   const [months, setMonths] = useState(() =>
     createMonthWindow(initialMonth, MONTH_WINDOW_BEFORE, MONTH_WINDOW_AFTER)
   );
@@ -198,6 +242,23 @@ export function CalendarModule() {
       }).catch(() => {});
   }, [dataDir]);
 
+  // 加载「快速打开」：开发手记中带标记的标签 + 独立保存的项目（含访问统计）
+  useEffect(() => {
+    if (!dataDir) {
+      setDevlogQuickTags([]);
+      setQuickItems([]);
+      setQuickStats({});
+      return;
+    }
+    Promise.all([loadTags(dataDir), loadQuickOpenStore(dataDir)])
+      .then(([tags, store]) => {
+        setDevlogQuickTags(tags.filter((tag) => tag.quickOpen));
+        setQuickItems(store.items);
+        setQuickStats(store.stats);
+      })
+      .catch(() => {});
+  }, [dataDir]);
+
   const monthSections = useMemo(
     () => months.map((monthKey) => buildMonthSection(parseMonthKey(monthKey), events)),
     [months, events]
@@ -205,11 +266,29 @@ export function CalendarModule() {
 
   const sidebarDays = useMemo(() => buildMonthGrid(focusMonth), [focusMonth]);
 
-  const upcoming = useMemo(() => {
-    const sorted = sortEvents(events);
-    const future = sorted.filter((event) => event.startDate >= todayKey || (event.endDate ?? event.startDate) >= todayKey);
-    return (future.length > 0 ? future : sorted).slice(0, 10);
-  }, [events, todayKey]);
+  const quickOpenEntries = useMemo<QuickOpenEntry[]>(() => {
+    const entries: QuickOpenEntry[] = [
+      ...devlogQuickTags.map((tag) => ({
+        key: `tag-${tag.id}`,
+        statKey: tagStatKey(tag.id),
+        id: tag.id,
+        name: tag.name,
+        dir: tag.dir ?? "",
+        color: tag.color,
+        local: false,
+      })),
+      ...quickItems.map((item) => ({
+        key: `item-${item.id}`,
+        statKey: itemStatKey(item.id),
+        id: item.id,
+        name: item.name,
+        dir: item.dir,
+        color: item.color,
+        local: true,
+      })),
+    ];
+    return sortQuickOpenEntries(entries, quickStats);
+  }, [devlogQuickTags, quickItems, quickStats]);
 
   useEffect(() => {
     if (!pendingPrependRef.current) return;
@@ -224,7 +303,7 @@ export function CalendarModule() {
 
   // 大日历格尺寸：格高优先满足“一整个月（最多 6 周）基本可见”，
   // 格宽 = 格高 × 1.4（宽 > 高，比例更自然）。据此确定主日历宽度，
-  // 剩余横向空间交给左侧栏（“最近事件”）。
+  // 剩余横向空间交给左侧栏（“快速打开”）。
   // 用 useLayoutEffect，保证先按真实行高定好布局，再执行下方“今天居中”。
   useLayoutEffect(() => {
     const applyCellLayout = () => {
@@ -560,6 +639,71 @@ export function CalendarModule() {
     setEditor((current) => ({ ...current, open: false }));
   };
 
+  /* ── 快速打开 ─────────────────────────────────────────────── */
+
+  /** 保存 items + stats（访问统计与项目列表同一个文件） */
+  const persistQuickStore = async (
+    items: QuickOpenItem[],
+    stats: Record<string, QuickOpenStats>
+  ) => {
+    setQuickItems(items);
+    setQuickStats(stats);
+    if (!dataDir) return;
+    try {
+      await saveQuickOpenStore(dataDir, { version: 1, items, stats });
+    } catch (error) {
+      setSaveError(String(error));
+    }
+  };
+
+  const openQuickTarget = (entry: QuickOpenEntry) => {
+    if (!entry.dir) return;
+    // 记录访问：常用的会被排到前面
+    const previous = quickStats[entry.statKey];
+    void persistQuickStore(quickItems, {
+      ...quickStats,
+      [entry.statKey]: {
+        count: (previous?.count ?? 0) + 1,
+        lastAt: new Date().toISOString(),
+      },
+    });
+    invoke("open_dir_with_cmd", { path: entry.dir, cmd: devlogOpenCmd }).catch((error) => {
+      console.error("[CalendarModule] open_dir_with_cmd failed:", error);
+    });
+  };
+
+  const openCreateQuickItem = () => {
+    setQuickEditor({ open: true, item: null });
+  };
+
+  const openEditQuickItem = (entry: QuickOpenEntry) => {
+    if (!entry.local) return;
+    setQuickEditor({
+      open: true,
+      item: { id: entry.id, name: entry.name, dir: entry.dir, color: entry.color },
+    });
+  };
+
+  const closeQuickEditor = () => {
+    setQuickEditor({ open: false, item: null });
+  };
+
+  const handleSaveQuickItem = async (item: QuickOpenItem) => {
+    const exists = quickItems.some((entry) => entry.id === item.id);
+    const next = exists
+      ? quickItems.map((entry) => (entry.id === item.id ? item : entry))
+      : [...quickItems, item];
+    await persistQuickStore(next, quickStats);
+    closeQuickEditor();
+  };
+
+  const handleDeleteQuickItem = async (id: string) => {
+    const nextStats = { ...quickStats };
+    delete nextStats[itemStatKey(id)];
+    await persistQuickStore(quickItems.filter((entry) => entry.id !== id), nextStats);
+    closeQuickEditor();
+  };
+
   const memoPreview = renderMemoPreview(memoContent);
 
   return (
@@ -650,37 +794,44 @@ export function CalendarModule() {
           </div>
         </div>
 
-        <div className="calendar-upcoming frosted">
-          <div className="calendar-upcoming-head">
-            <h3>最近事件</h3>
-            <div className="calendar-upcoming-btn-group">
+        <div className="calendar-quickopen frosted">
+          <div className="calendar-quickopen-head">
+            <h3 title="按使用频率排序，越常用越靠前">快速打开</h3>
+            <div className="calendar-quickopen-btn-group">
               <button
-                className="calendar-upcoming-add"
-                onClick={() => openCreateEditor(todayKey)}
-                title="新建事件"
+                className="calendar-quickopen-add"
+                onClick={openCreateQuickItem}
+                title="新建快速打开项目"
               >
                 <PlusIcon />
               </button>
             </div>
           </div>
 
-          <div className="calendar-upcoming-list">
-            {upcoming.length === 0 && (
-              <div className="calendar-empty-state">还没有事件，可以在右侧日期格中直接创建。</div>
+          <div className="calendar-quickopen-list">
+            {quickOpenEntries.length === 0 && (
+              <div className="calendar-empty-state">
+                还没有快速打开项目，点击右上角「+」新建，或在开发手记标签中开启「快速打开」。
+              </div>
             )}
-            {upcoming.map((event) => (
+            {quickOpenEntries.map((entry) => (
               <button
-                key={event.id}
-                className={`event-card event-${event.color ?? "blue"}`}
-                onClick={() => openEditEditor(event)}
+                key={entry.key}
+                className="quickopen-item"
+                style={{ "--quickopen-color": entry.color } as React.CSSProperties}
+                onClick={() => openQuickTarget(entry)}
+                onContextMenu={
+                  entry.local
+                    ? (event) => {
+                        event.preventDefault();
+                        openEditQuickItem(entry);
+                      }
+                    : undefined
+                }
+                disabled={!entry.dir}
+                title={`${entry.name}\n${entry.dir || "未配置本地目录"}`}
               >
-                <div className="event-card-meta">
-                  <span>{formatEventDateRange(event)}</span>
-                  <span className="calendar-event-countdown">{formatCountdownLabel(today, event)}</span>
-                </div>
-                <strong>{event.title}</strong>
-                <span className="calendar-event-time">{formatEventTimeRange(event)}</span>
-                {event.notes && <p>{tipTapToPlainText(event.notes)}</p>}
+                <span className="quickopen-name">{entry.name}</span>
               </button>
             ))}
           </div>
@@ -691,6 +842,13 @@ export function CalendarModule() {
         <div className="calendar-main-top">
           <h3>{formatMonthTitle(focusMonth)}</h3>
           <div className="calendar-main-nav">
+            <button
+              className="calendar-main-add-btn"
+              onClick={() => openCreateEditor(todayKey)}
+              title="新建事件"
+            >
+              <PlusIcon />
+            </button>
             <button onClick={() => scrollToMonth(addMonths(focusMonth, -1))} title="上个月">
               <ChevronLeft />
             </button>
@@ -955,6 +1113,15 @@ export function CalendarModule() {
           </div>
         </div>
       )}
+
+      {quickEditor.open && (
+        <QuickOpenModal
+          item={quickEditor.item}
+          onSave={handleSaveQuickItem}
+          onDelete={quickEditor.item ? handleDeleteQuickItem : undefined}
+          onClose={closeQuickEditor}
+        />
+      )}
     </section>
   );
 }
@@ -1123,32 +1290,6 @@ function formatEventChipTime(event: CalendarEvent, dayKey: string) {
   return "跨天";
 }
 
-function formatCountdownLabel(today: Date, event: CalendarEvent) {
-  const start = parseDateKey(event.startDate);
-  const end = parseDateKey(event.endDate ?? event.startDate);
-  const todayStart = startOfDay(today).getTime();
-  const startTime = start.getTime();
-  const endTime = end.getTime();
-
-  if (todayStart >= startTime && todayStart <= endTime) {
-    return "今天";
-  }
-  const diff = Math.round((startTime - todayStart) / 86400000);
-  if (diff <= 0) {
-    return "已结束";
-  }
-  if (diff === 1) {
-    return "明天";
-  }
-  if (diff < 7) {
-    return `${diff}天后`;
-  }
-  if (diff < 14) {
-    return "下周";
-  }
-  return `${Math.ceil(diff / 7)}周后`;
-}
-
 function createMonthWindow(centerMonth: Date, before: number, after: number) {
   return Array.from({ length: before + after + 1 }, (_, index) =>
     formatMonthKey(addMonths(centerMonth, index - before))
@@ -1302,21 +1443,6 @@ function parseMonthKey(value: string) {
 
 function compareMonthKeys(left: string, right: string) {
   return parseMonthKey(left).getTime() - parseMonthKey(right).getTime();
-}
-
-function formatEventDateRange(event: CalendarEvent) {
-  const start = parseDateKey(event.startDate);
-  const end = parseDateKey(event.endDate ?? event.startDate);
-  const startText = `${start.getMonth() + 1}月${start.getDate()}日`;
-  const endText = `${end.getMonth() + 1}月${end.getDate()}日`;
-  return event.startDate === (event.endDate ?? event.startDate) ? startText : `${startText} - ${endText}`;
-}
-
-function formatEventTimeRange(event: CalendarEvent) {
-  if (!event.startTime && !event.endTime) return "全天";
-  if (!event.endTime) return `${event.startTime ?? ""} 开始`;
-  if (!event.startTime) return `至 ${event.endTime}`;
-  return `${event.startTime} - ${event.endTime}`;
 }
 
 function parseDateKey(value: string) {

@@ -3,8 +3,37 @@ export interface DevlogTag {
   name: string;
   color: string;
   pinned?: boolean;
-  /** 关联的本地目录路径，用于快速在外部编辑器中打开 */
+  /** 关联的本地目录路径 */
   dir?: string;
+  /**
+   * 快速打开标记：带此标记的标签会出现在日历页「快速打开」面板中。
+   * 旧数据未写入该字段时，由加载逻辑按 dir 是否存在自动迁移。
+   */
+  quickOpen?: boolean;
+}
+
+/** 快速打开项目：在日历页「快速打开」面板独立创建，不出现在开发手记中 */
+export interface QuickOpenItem {
+  id: string;
+  name: string;
+  color: string;
+  /** 本地目录路径 */
+  dir: string;
+}
+
+/** 单个快速打开条目的访问统计（用于把常用的排到前面） */
+export interface QuickOpenStats {
+  /** 打开次数 */
+  count: number;
+  /** 最后一次打开的 ISO 时间 */
+  lastAt: string;
+}
+
+/** quick_open.json 结构；stats 的键为 `tag:<标签id>` 或 `item:<项目id>` */
+export interface QuickOpenStore {
+  version: number;
+  items: QuickOpenItem[];
+  stats: Record<string, QuickOpenStats>;
 }
 
 export interface DevlogLink {
