@@ -59,7 +59,8 @@
   flex: 1;
   overflow: hidden;
   position: relative;
-  --devlog-sidebar-width: clamp(150px, 20%, 240px);
+  /* 标签行的「在编辑器中打开」按钮已移除，侧栏整体收窄约 36px */
+  --devlog-sidebar-width: clamp(120px, 17%, 204px);
 }
 
 /* ─────────────────────────────────────────────────────────────────
@@ -172,28 +173,7 @@
   color: #f1ce91;
 }
 
-/* 每个标签的关联目录快速打开按钮（始终占位，无目录时禁用） */
-.devlog-tag-open-btn {
-  flex-shrink: 0;
-  width: 34px;
-  height: 26px;
-  border-radius: 6px;
-  border: 1px solid var(--border-line);
-  background: var(--bg-elevated);
-  color: var(--text-muted);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background var(--transition-fast), color var(--transition-fast), opacity var(--transition-fast);
-  opacity: 0.35;
-}
-.devlog-tag-filter-row:hover .devlog-tag-open-btn { opacity: 1; }
-.devlog-tag-open-btn:not(:disabled):hover { background: var(--bg-hover); color: var(--accent); border-color: var(--border-focus); }
-.devlog-tag-open-btn:disabled {
-  opacity: 0.18;
-  cursor: not-allowed;
-}
+/* 每个标签的关联目录快速打开按钮已迁移到日历页「快速打开」面板 */
 
 .devlog-sidebar-all-row {
   display: flex;

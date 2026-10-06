@@ -147,6 +147,30 @@
   margin: 0;
 }
 
+.tag-modal-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 2px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.tag-modal-toggle input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.tag-modal-toggle em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
 .tag-modal-footer {
   display: flex;
   align-items: center;

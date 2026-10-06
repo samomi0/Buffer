@@ -24,6 +24,7 @@ export function TagEditModal({ tag, onSave, onDelete, onClose }: Props) {
   const [name, setName] = useState(tag?.name ?? "");
   const [color, setColor] = useState(tag?.color ?? randomColor());
   const [dir, setDir] = useState(tag?.dir ?? "");
+  const [quickOpen, setQuickOpen] = useState(tag?.quickOpen ?? Boolean(tag?.dir));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -49,6 +50,7 @@ export function TagEditModal({ tag, onSave, onDelete, onClose }: Props) {
       color,
       pinned: tag?.pinned,
       dir: dir.trim() || undefined,
+      quickOpen,
     });
   }
 
@@ -116,9 +118,19 @@ export function TagEditModal({ tag, onSave, onDelete, onClose }: Props) {
             </div>
             {dir.trim() && (
               <p className="tag-modal-dir-hint">
-                侧栏将显示快捷打开按钮，使用设置中配置的编辑器打开此目录。
+                将使用设置中配置的编辑器打开此目录。
               </p>
             )}
+
+            <label className="tag-modal-toggle">
+              <input
+                type="checkbox"
+                checked={quickOpen}
+                onChange={(e) => setQuickOpen(e.target.checked)}
+              />
+              <span>快速打开</span>
+              <em>在日历页「快速打开」面板中显示，需填写关联目录</em>
+            </label>
           </div>
           <div className="tag-modal-footer">
             {tag && onDelete && (
