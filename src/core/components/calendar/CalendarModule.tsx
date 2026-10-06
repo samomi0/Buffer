@@ -935,7 +935,7 @@ export function CalendarModule() {
                                   openEditEditor(event);
                                 }}
                               >
-                                <span>{formatEventChipTime(event, day.key)}</span>
+                                <EventTimeLabel label={formatEventChipTime(event, day.key)} />
                                 <strong>{event.title}</strong>
                               </button>
                             ))}
@@ -965,7 +965,7 @@ export function CalendarModule() {
                           title={span.event.title}
                           onClick={() => openEditEditor(span.event)}
                         >
-                          <span>{formatEventSpanTime(span)}</span>
+                          <EventTimeLabel label={formatEventSpanTime(span)} />
                           <strong>{span.event.title}</strong>
                         </button>
                       ))}
@@ -1278,12 +1278,18 @@ function formatEventSpanTime(span: CalendarEventSpan) {
   return "跨天";
 }
 
+/** 事件时间标签：全天（没有具体时间）时不显示任何标记 */
+function EventTimeLabel({ label }: { label: string | null }) {
+  if (!label) return null;
+  return <span className="calendar-event-time">{label}</span>;
+}
+
 function formatEventChipTime(event: CalendarEvent, dayKey: string) {
   const endDate = event.endDate ?? event.startDate;
   const isSingleDay = event.startDate === endDate;
   if (isSingleDay) {
     if (event.startTime && event.endTime) return `${event.startTime}-${event.endTime}`;
-    return event.startTime ?? "全天";
+    return event.startTime ?? null;
   }
   if (dayKey === event.startDate) return event.startTime ? event.startTime : "跨天";
   if (dayKey === endDate) return event.endTime ? event.endTime : "跨天";
