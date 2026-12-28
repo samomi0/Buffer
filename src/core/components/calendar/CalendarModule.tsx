@@ -138,6 +138,7 @@ export function CalendarModule() {
   const initialMonth = useMemo(() => startOfMonth(today), [today]);
 
   const [focusMonth, setFocusMonth] = useState(initialMonth);
+  const [selectedDay, setSelectedDay] = useState(todayKey);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -705,10 +706,23 @@ export function CalendarModule() {
   };
 
   const memoPreview = renderMemoPreview(memoContent);
+  const selectedDate = parseDateKey(selectedDay);
+  const selectedDayEvents = events.filter((event) => overlapsDay(event, selectedDay));
+  const timedDayEvents = selectedDayEvents.filter((event) => event.startTime).sort((a, b) => (a.startTime ?? "").localeCompare(b.startTime ?? ""));
+  const allDayEvents = selectedDayEvents.filter((event) => !event.startTime);
 
   return (
     <section className="calendar-shell" ref={shellRef}>
       <aside className="calendar-sidebar">
+        <section className="calendar-day-agenda frosted" aria-label="当天日程">
+          <header className="calendar-agenda-head"><div><span className="calendar-agenda-eyebrow">当天日程</span><h2>{selectedDate.toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })}</h2></div><span className="calendar-agenda-count">{selectedDayEvents.length} 项</span></header>
+          {allDayEvents.length > 0 && <div className="calendar-agenda-allday"><span>全天</span>{allDayEvents.map((event) => <button key={event.id} className={`calendar-agenda-event event-${event.color ?? "blue"}`} onClick={() => openEditEditor(event)}>{event.title}</button>)}</div>}
+          <div className="calendar-agenda-scroll"><div className="calendar-agenda-timeline">
+            {Array.from({ length: 24 }, (_, hour) => <div className="calendar-agenda-hour" key={hour}><span>{String(hour).padStart(2, "0")}:00</span><i /></div>)}
+            {timedDayEvents.map((event) => { const [hour, minute] = (event.startTime ?? "00:00").split(":").map(Number); const top = ((hour * 60 + minute) / 60) * 52; const [endHour, endMinute] = (event.endTime ?? "").split(":").map(Number); const duration = event.endTime ? Math.max(32, endHour * 60 + endMinute - hour * 60 - minute) : 60; return <button key={event.id} className={`calendar-agenda-event calendar-agenda-timed event-${event.color ?? "blue"}`} style={{ top, height: Math.max(32, duration / 60 * 52) }} onClick={() => openEditEditor(event)}><strong>{event.title}</strong><span>{event.startTime}{event.endTime ? ` – ${event.endTime}` : ""}</span></button>; })}
+            {selectedDayEvents.length === 0 && <div className="calendar-agenda-empty">这一天还没有安排</div>}
+          </div></div>
+        </section>
         <div className="calendar-sidebar-card frosted">
           <div className="calendar-sidebar-header">
             <h3>{MONTH_NAMES[focusMonth.getMonth()]} {focusMonth.getFullYear()} 年</h3>
@@ -774,6 +788,7 @@ export function CalendarModule() {
 
         <div
           className="calendar-memo frosted"
+          style={{ display: "none" }}
           role="button"
           tabIndex={0}
           onClick={openMemo}
@@ -794,7 +809,7 @@ export function CalendarModule() {
           </div>
         </div>
 
-        <div className="calendar-quickopen frosted">
+        <div className="calendar-quickopen frosted" style={{ display: "none" }}>
           <div className="calendar-quickopen-head">
             <h3 title="按使用频率排序，越常用越靠前">快速打开</h3>
             <div className="calendar-quickopen-btn-group">
@@ -913,13 +928,15 @@ export function CalendarModule() {
                           className={[
                             "calendar-grid-cell",
                             day.key === todayKey ? "today" : "",
+                            day.key === selectedDay ? "selected" : "",
                             day.date.getDay() === 0 ? "weekend-sunday" : "",
                             day.date.getDay() === 6 ? "weekend-saturday" : "",
                           ].join(" ").trim()}
-                          onClick={() => openCreateEditor(day.key)}
+                          onClick={() => setSelectedDay(day.key)}
                         >
                           <div className="calendar-grid-dayhead">
                             <span className="calendar-grid-daynum">{day.date.getDate()}</span>
+                            <button className="calendar-cell-add" title="新建事件" aria-label="新建事件" onClick={(event) => { event.stopPropagation(); openCreateEditor(day.key); }}><PlusIcon /></button>
                             {day.events.length > 0 && (
                               <span className="calendar-grid-daycount">{day.events.length}</span>
                             )}
