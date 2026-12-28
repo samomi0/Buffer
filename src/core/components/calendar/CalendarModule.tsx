@@ -121,7 +121,6 @@ const MONTH_WINDOW_AFTER = 5;
 const MAX_CELL_EVENTS = 3;
 const AGENDA_HOUR_HEIGHT = 52;
 const AGENDA_MIN_EVENT_HEIGHT = 36;
-const AGENDA_QUARTERS = [15, 30, 45] as const;
 const MINUTES_PER_DAY = 24 * 60;
 
 export function CalendarModule() {
@@ -754,14 +753,6 @@ export function CalendarModule() {
         <section className="calendar-day-agenda frosted" aria-label="当天日程">
           <header className="calendar-agenda-head">
             <h2>{selectedDate.toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })}</h2>
-            {(isSelectedToday || selectedDayEvents.length > 0) && (
-              <div className="calendar-agenda-meta">
-                {isSelectedToday && <span className="calendar-agenda-today">今天</span>}
-                {selectedDayEvents.length > 0 && (
-                  <span className="calendar-agenda-count">{selectedDayEvents.length} 项</span>
-                )}
-              </div>
-            )}
           </header>
           {allDayEvents.length > 0 && (
             <div className="calendar-agenda-allday">
@@ -781,15 +772,10 @@ export function CalendarModule() {
             </div>
           )}
           {agendaItems.length === 0 ? (
-            <div className="calendar-agenda-empty">
-              <div className="calendar-agenda-empty-art" aria-hidden="true">
-                <AgendaEmptyIcon />
-              </div>
-              <h3>{allDayEvents.length > 0 ? "没有具体时段的安排" : "这一天还没有安排"}</h3>
-              <p>{allDayEvents.length > 0 ? "全天事项已经列在上面。" : "留一点空白，或者现在加一项。"}</p>
+            <div className="calendar-agenda-empty frosted">
               <button className="calendar-agenda-empty-add" onClick={() => openCreateEditor(selectedDay)}>
                 <PlusIcon />
-                添加日程
+                新建日程
               </button>
             </div>
           ) : (
@@ -797,19 +783,10 @@ export function CalendarModule() {
               <div className="calendar-agenda-timeline">
                 {Array.from({ length: 24 }, (_, hour) => (
                   <div className="calendar-agenda-hour" key={hour}>
-                    {hour % 2 === 0 ? (
+                    {hour % 2 === 0 && (
                       <span>{String(hour).padStart(2, "0")}:00</span>
-                    ) : (
-                      <span aria-hidden="true" />
                     )}
                     <i />
-                    {AGENDA_QUARTERS.map((minute) => (
-                      <b
-                        key={minute}
-                        className={`calendar-agenda-quarter q${minute}`}
-                        style={{ top: `${(minute / 60) * AGENDA_HOUR_HEIGHT}px` }}
-                      />
-                    ))}
                   </div>
                 ))}
                 {isSelectedToday && (
@@ -1694,17 +1671,6 @@ function MemoLogoIcon() {
       <path d="M29 6v7h7M14 20h14M14 25h10M14 30h7" />
       <path d="m27.5 35.5 9.2-9.2 3.4 3.4-9.2 9.2-4.6 1.2z" fill="currentColor" fillOpacity="0.14" />
       <path d="m36.1 27.4 2.1 2.1" />
-    </svg>
-  );
-}
-
-function AgendaEmptyIcon() {
-  return (
-    <svg width="52" height="52" viewBox="0 0 52 52" fill="none" aria-hidden="true">
-      <circle cx="26" cy="26" r="19" stroke="currentColor" strokeOpacity="0.18" strokeWidth="1.5" />
-      <circle cx="26" cy="26" r="13" stroke="currentColor" strokeOpacity="0.32" strokeWidth="1.2" strokeDasharray="2 4" />
-      <path d="M26 17.5V26l6 3.5" stroke="currentColor" strokeOpacity="0.54" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="26" cy="26" r="2.4" fill="var(--accent)" />
     </svg>
   );
 }

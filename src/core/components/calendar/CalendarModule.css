@@ -2,8 +2,7 @@
 .calendar-day-agenda {
   --agenda-label-width: 40px;
   --agenda-axis-gap: 12px;
-  --agenda-axis-left: 52px;
-  --agenda-content-left: 62px;
+  --agenda-content-left: 52px;
   --agenda-hour-height: 52px;
   display: flex;
   flex: 1 1 auto;
@@ -16,10 +15,7 @@
 
 .calendar-agenda-head {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px 8px;
   padding: 0 4px 12px;
 }
 
@@ -28,34 +24,6 @@
   font-size: 19px;
   font-weight: 650;
   margin-top: 4px;
-}
-
-.calendar-agenda-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  margin-top: 4px;
-}
-
-.calendar-agenda-today {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: rgba(var(--accent-tint-rgb), 0.1);
-  color: var(--accent);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-.calendar-agenda-count {
-  color: var(--text-tertiary);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .calendar-agenda-allday {
@@ -84,7 +52,6 @@
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
-  margin-left: 10px;
 }
 
 .calendar-agenda-scroll {
@@ -129,25 +96,6 @@
   min-height: calc(var(--agenda-hour-height) * 24);
 }
 
-/* 时间轴的纵轴和短刻痕是同一套刻度：整点线从内容列开始，短刻痕留在轴上 */
-.calendar-agenda-timeline::before {
-  content: "";
-  position: absolute;
-  z-index: 0;
-  top: 0;
-  bottom: 0;
-  left: var(--agenda-axis-left);
-  width: 1px;
-  background: linear-gradient(
-    180deg,
-    transparent,
-    rgba(var(--ink-rgb), 0.075) 14px,
-    rgba(var(--ink-rgb), 0.075) calc(100% - 14px),
-    transparent
-  );
-  pointer-events: none;
-}
-
 .calendar-agenda-hour {
   position: relative;
   display: grid;
@@ -171,32 +119,13 @@
 }
 
 .calendar-agenda-hour i {
-  margin-left: 10px;
   border-top: 1px solid rgba(var(--ink-rgb), 0.07);
-}
-
-.calendar-agenda-quarter {
-  position: absolute;
-  left: var(--agenda-axis-left);
-  height: 0;
-  border-top: 1px solid rgba(var(--ink-rgb), 0.14);
-  pointer-events: none;
-}
-
-.calendar-agenda-quarter.q15,
-.calendar-agenda-quarter.q45 {
-  width: 5px;
-}
-
-.calendar-agenda-quarter.q30 {
-  width: 9px;
-  border-color: rgba(var(--ink-rgb), 0.2);
 }
 
 .calendar-agenda-now {
   position: absolute;
   z-index: 3;
-  left: var(--agenda-axis-left);
+  left: var(--agenda-content-left);
   right: 2px;
   height: 1px;
   background: linear-gradient(
@@ -337,48 +266,42 @@
 .calendar-agenda-empty {
   display: flex;
   flex: 1 1 auto;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
   min-height: 0;
-  padding: 12px 20px 28px;
-  text-align: center;
+  padding: 20px;
+  overflow: hidden;
+  border-radius: 16px;
 }
 
-.calendar-agenda-empty-art {
-  display: grid;
-  place-items: center;
-  width: 70px;
-  height: 70px;
-  margin-bottom: 16px;
-  border-radius: 22px;
-  color: var(--text-tertiary);
+.calendar-agenda-empty.frosted {
   background:
-    radial-gradient(circle at 35% 25%, rgba(var(--accent-tint-rgb), 0.14), transparent 65%),
-    rgba(var(--card-rgb), 0.55);
-  border: 1px solid rgba(var(--accent-tint-rgb), 0.12);
+    radial-gradient(circle at 24% 16%, rgba(var(--accent-tint-rgb), 0.15), transparent 52%),
+    radial-gradient(circle at 80% 86%, rgba(var(--accent-tint-rgb), 0.08), transparent 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 46%),
+    rgba(var(--card-rgb), 0.48);
+  backdrop-filter: blur(18px) saturate(1.12);
+  -webkit-backdrop-filter: blur(18px) saturate(1.12);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    0 10px 24px -18px rgba(15, 23, 42, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.62),
+    inset 1px 0 0 rgba(255, 255, 255, 0.2),
+    inset -1px 0 0 rgba(32, 52, 78, 0.05),
+    inset 0 -1px 0 rgba(32, 52, 78, 0.07),
+    0 12px 28px -22px rgba(15, 23, 42, 0.32);
 }
 
-[data-theme="dark"] .calendar-agenda-empty-art {
+[data-theme="dark"] .calendar-agenda-empty.frosted {
+  background:
+    radial-gradient(circle at 24% 16%, rgba(var(--accent-tint-rgb), 0.12), transparent 52%),
+    radial-gradient(circle at 80% 86%, rgba(var(--accent-tint-rgb), 0.07), transparent 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0) 46%),
+    rgba(var(--card-rgb), 0.44);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 12px 28px -18px rgba(0, 0, 0, 0.7);
-}
-
-.calendar-agenda-empty h3 {
-  color: var(--text-strong);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.calendar-agenda-empty p {
-  margin-top: 5px;
-  color: var(--text-tertiary);
-  font-size: 12px;
-  line-height: 1.65;
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    inset 1px 0 0 rgba(255, 255, 255, 0.03),
+    inset -1px 0 0 rgba(0, 0, 0, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.26),
+    0 14px 30px -22px rgba(0, 0, 0, 0.62);
 }
 
 .calendar-agenda-empty-add {
@@ -386,16 +309,18 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  height: 34px;
-  margin-top: 16px;
-  padding: 0 13px;
-  border: 1px solid rgba(var(--accent-tint-rgb), 0.16);
-  border-radius: 10px;
-  background: rgba(var(--accent-tint-rgb), 0.09);
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid rgba(var(--accent-tint-rgb), 0.2);
+  border-radius: 11px;
+  background: rgba(var(--accent-tint-rgb), 0.11);
   color: var(--accent);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 6px 18px -12px rgba(var(--accent-tint-rgb), 0.5);
   transition: background 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -406,6 +331,17 @@
 
 .calendar-agenda-empty-add:active {
   background: rgba(var(--accent-tint-rgb), 0.19);
+}
+
+[data-theme="dark"] .calendar-agenda-empty-add {
+  background: rgba(var(--accent-tint-rgb), 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 6px 18px -12px rgba(0, 0, 0, 0.5);
+}
+
+[data-theme="dark"] .calendar-agenda-empty-add:hover {
+  background: rgba(var(--accent-tint-rgb), 0.22);
 }
 
 .calendar-agenda-empty-add:focus-visible {
