@@ -772,12 +772,7 @@ export function CalendarModule() {
             </div>
           )}
           {agendaItems.length === 0 ? (
-            <div className="calendar-agenda-empty frosted">
-              <div className="calendar-agenda-empty-ghost" aria-hidden="true">
-                {Array.from({ length: 15 }, (_, index) => (
-                  <span key={index} />
-                ))}
-              </div>
+            <div className="calendar-agenda-empty">
               <button className="calendar-agenda-empty-add" onClick={() => openCreateEditor(selectedDay)}>
                 <PlusIcon />
                 新建日程
@@ -791,6 +786,7 @@ export function CalendarModule() {
                     {hour % 2 === 0 && (
                       <span>{String(hour).padStart(2, "0")}:00</span>
                     )}
+                    <i />
                   </div>
                 ))}
                 {isSelectedToday && (
