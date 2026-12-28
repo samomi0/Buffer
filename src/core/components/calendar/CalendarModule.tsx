@@ -119,6 +119,10 @@ const EVENT_COLORS: EventColor[] = ["blue", "green", "orange", "red", "purple", 
 const MONTH_WINDOW_BEFORE = 3;
 const MONTH_WINDOW_AFTER = 5;
 const MAX_CELL_EVENTS = 3;
+const AGENDA_HOUR_HEIGHT = 52;
+const AGENDA_MIN_EVENT_HEIGHT = 36;
+const AGENDA_QUARTERS = [15, 30, 45] as const;
+const MINUTES_PER_DAY = 24 * 60;
 
 export function CalendarModule() {
   const dataDir = useAppStore((s) => s.dataDir);
@@ -126,11 +130,17 @@ export function CalendarModule() {
   const setDevlogDateFilter = useAppStore((s) => s.setDevlogDateFilter);
   const devlogOpenCmd = useAppStore((s) => s.devlogOpenCmd);
 
-  // today 每分钟刷新一次，保证跨夜后日期与倒计时正确
+  // 每分钟刷新当前时间，供“现在”指示线使用，并在跨夜后更新今天
+  const [now, setNow] = useState(() => new Date());
   const [today, setToday] = useState(() => startOfDay(new Date()));
   useEffect(() => {
-    setToday(startOfDay(new Date()));
-    const timer = setInterval(() => setToday(startOfDay(new Date())), 60_000);
+    const tick = () => {
+      const current = new Date();
+      setNow(current);
+      setToday(startOfDay(current));
+    };
+    tick();
+    const timer = setInterval(tick, 60_000);
     return () => clearInterval(timer);
   }, []);
 
@@ -165,6 +175,7 @@ export function CalendarModule() {
   });
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const agendaScrollRef = useRef<HTMLDivElement>(null);
   const monthRefs = useRef<Record<string, HTMLElement | null>>({});
   const shellRef = useRef<HTMLElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
@@ -708,20 +719,139 @@ export function CalendarModule() {
   const memoPreview = renderMemoPreview(memoContent);
   const selectedDate = parseDateKey(selectedDay);
   const selectedDayEvents = events.filter((event) => overlapsDay(event, selectedDay));
-  const timedDayEvents = selectedDayEvents.filter((event) => event.startTime).sort((a, b) => (a.startTime ?? "").localeCompare(b.startTime ?? ""));
   const allDayEvents = selectedDayEvents.filter((event) => !event.startTime);
+  const agendaItems = selectedDayEvents
+    .filter((event) => event.startTime)
+    .map((event) => buildAgendaTimedItem(event, selectedDay))
+    .sort((a, b) => a.startMinutes - b.startMinutes || a.durationMinutes - b.durationMinutes);
+  const agendaKey = agendaItems
+    .map(({ event }) => `${event.id}:${event.startDate}:${event.startTime}:${event.endDate ?? ""}:${event.endTime ?? ""}`)
+    .join("|");
+  const isSelectedToday = selectedDay === todayKey;
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const nowClock = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const nowTop = (nowMinutes / 60) * AGENDA_HOUR_HEIGHT;
+
+  useLayoutEffect(() => {
+    if (agendaItems.length === 0) return;
+    const scroller = agendaScrollRef.current;
+    if (!scroller) return;
+    const focusMinutes = isSelectedToday
+      ? nowMinutes - 120
+      : agendaItems[0].startMinutes - 60;
+    const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+    scroller.scrollTop = Math.max(
+      0,
+      Math.min((focusMinutes / 60) * AGENDA_HOUR_HEIGHT, maxScroll)
+    );
+    // 只在切换日期、日程内容变化或跨天时重新定位，不打断用户手动滚动。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDay, agendaKey, isSelectedToday]);
 
   return (
     <section className="calendar-shell" ref={shellRef}>
       <aside className="calendar-sidebar">
         <section className="calendar-day-agenda frosted" aria-label="当天日程">
-          <header className="calendar-agenda-head"><h2>{selectedDate.toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })}</h2></header>
-          {allDayEvents.length > 0 && <div className="calendar-agenda-allday"><span>全天</span>{allDayEvents.map((event) => <button key={event.id} className={`calendar-agenda-event event-${event.color ?? "blue"}`} onClick={() => openEditEditor(event)}>{event.title}</button>)}</div>}
-          <div className="calendar-agenda-scroll"><div className="calendar-agenda-timeline">
-            {Array.from({ length: 24 }, (_, hour) => <div className="calendar-agenda-hour" key={hour}><span>{String(hour).padStart(2, "0")}:00</span><i />{[15, 30, 45].map((minute) => <b key={minute} className={`calendar-agenda-quarter q${minute}`} style={{ top: `${minute / 60 * 52}px` }} />)}</div>)}
-            {timedDayEvents.map((event) => { const [hour, minute] = (event.startTime ?? "00:00").split(":").map(Number); const top = ((hour * 60 + minute) / 60) * 52; const [endHour, endMinute] = (event.endTime ?? "").split(":").map(Number); const duration = event.endTime ? Math.max(32, endHour * 60 + endMinute - hour * 60 - minute) : 60; return <button key={event.id} className={`calendar-agenda-event calendar-agenda-timed event-${event.color ?? "blue"}`} style={{ top, height: Math.max(32, duration / 60 * 52) }} onClick={() => openEditEditor(event)}><strong>{event.title}</strong></button>; })}
-            {selectedDayEvents.length === 0 && <div className="calendar-agenda-empty">这一天还没有安排</div>}
-          </div></div>
+          <header className="calendar-agenda-head">
+            <h2>{selectedDate.toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })}</h2>
+            {(isSelectedToday || selectedDayEvents.length > 0) && (
+              <div className="calendar-agenda-meta">
+                {isSelectedToday && <span className="calendar-agenda-today">今天</span>}
+                {selectedDayEvents.length > 0 && (
+                  <span className="calendar-agenda-count">{selectedDayEvents.length} 项</span>
+                )}
+              </div>
+            )}
+          </header>
+          {allDayEvents.length > 0 && (
+            <div className="calendar-agenda-allday">
+              <span className="calendar-agenda-allday-label">全天</span>
+              <div className="calendar-agenda-allday-list">
+                {allDayEvents.map((event) => (
+                  <button
+                    key={event.id}
+                    className={`calendar-agenda-event calendar-agenda-allday-chip event-${event.color ?? "blue"}`}
+                    title={event.title}
+                    onClick={() => openEditEditor(event)}
+                  >
+                    <span>{event.title}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {agendaItems.length === 0 ? (
+            <div className="calendar-agenda-empty">
+              <div className="calendar-agenda-empty-art" aria-hidden="true">
+                <AgendaEmptyIcon />
+              </div>
+              <h3>{allDayEvents.length > 0 ? "没有具体时段的安排" : "这一天还没有安排"}</h3>
+              <p>{allDayEvents.length > 0 ? "全天事项已经列在上面。" : "留一点空白，或者现在加一项。"}</p>
+              <button className="calendar-agenda-empty-add" onClick={() => openCreateEditor(selectedDay)}>
+                <PlusIcon />
+                添加日程
+              </button>
+            </div>
+          ) : (
+            <div className="calendar-agenda-scroll" ref={agendaScrollRef}>
+              <div className="calendar-agenda-timeline">
+                {Array.from({ length: 24 }, (_, hour) => (
+                  <div className="calendar-agenda-hour" key={hour}>
+                    {hour % 2 === 0 ? (
+                      <span>{String(hour).padStart(2, "0")}:00</span>
+                    ) : (
+                      <span aria-hidden="true" />
+                    )}
+                    <i />
+                    {AGENDA_QUARTERS.map((minute) => (
+                      <b
+                        key={minute}
+                        className={`calendar-agenda-quarter q${minute}`}
+                        style={{ top: `${(minute / 60) * AGENDA_HOUR_HEIGHT}px` }}
+                      />
+                    ))}
+                  </div>
+                ))}
+                {isSelectedToday && (
+                  <div
+                    className="calendar-agenda-now"
+                    role="img"
+                    aria-label={`现在 ${nowClock}`}
+                    style={{ top: `${nowTop}px` }}
+                  />
+                )}
+                {agendaItems.map((item) => {
+                  const { event } = item;
+                  return (
+                    <button
+                      key={event.id}
+                      className={[
+                        "calendar-agenda-event",
+                        "calendar-agenda-timed",
+                        item.compact ? "is-compact" : "",
+                        `event-${event.color ?? "blue"}`,
+                      ].filter(Boolean).join(" ")}
+                      style={{ top: item.top, height: item.height }}
+                      title={event.title}
+                      onClick={() => openEditEditor(event)}
+                    >
+                      {item.compact ? (
+                        <span className="calendar-agenda-timed-line">
+                          <span className="calendar-agenda-timed-time">{item.compactLabel}</span>
+                          <strong>{event.title}</strong>
+                        </span>
+                      ) : (
+                        <>
+                          <strong>{event.title}</strong>
+                          <span className="calendar-agenda-timed-time">{item.timeLabel}</span>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
         <div className="calendar-sidebar-card frosted">
           <div className="calendar-sidebar-header">
@@ -1273,6 +1403,67 @@ function overlapsDay(event: CalendarEvent, dayKey: string) {
   return event.startDate <= dayKey && (event.endDate ?? event.startDate) >= dayKey;
 }
 
+type AgendaTimedItem = {
+  event: CalendarEvent;
+  startMinutes: number;
+  durationMinutes: number;
+  top: number;
+  height: number;
+  compact: boolean;
+  compactLabel: string;
+  timeLabel: string;
+};
+
+/** 时间字符串转当天分钟数；非法值返回 null，交给调用方兜底 */
+function toMinutes(value: string | undefined) {
+  if (!value) return null;
+  const [hours, minutes] = value.split(":").map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
+  return Math.min(MINUTES_PER_DAY, Math.max(0, hours * 60 + minutes));
+}
+
+/** 把事件裁剪到所选日期，供左侧时间轴按可见时段定位和显示 */
+function buildAgendaTimedItem(event: CalendarEvent, dayKey: string): AgendaTimedItem {
+  const startDate = event.startDate;
+  const endDate = event.endDate ?? startDate;
+  const continuesBefore = startDate < dayKey;
+  const continuesAfter = endDate > dayKey;
+  const rawStart = toMinutes(event.startTime) ?? 0;
+  const rawEnd = toMinutes(event.endTime) ?? Math.min(MINUTES_PER_DAY, rawStart + 60);
+  const startMinutes = continuesBefore ? 0 : rawStart;
+  let endMinutes = continuesAfter ? MINUTES_PER_DAY : rawEnd;
+  if (endMinutes <= startMinutes) {
+    endMinutes = Math.min(MINUTES_PER_DAY, startMinutes + 60);
+  }
+  const durationMinutes = endMinutes - startMinutes;
+  const startLabel = event.startTime ?? "";
+  let compactLabel = startLabel;
+  let timeLabel = startLabel;
+
+  if (continuesBefore && continuesAfter) {
+    compactLabel = "进行中";
+    timeLabel = "跨多天 · 进行中";
+  } else if (continuesBefore) {
+    compactLabel = event.endTime ? `至 ${event.endTime}` : "继续";
+    timeLabel = event.endTime ? `昨天开始 · 至 ${event.endTime}` : "昨天开始";
+  } else if (continuesAfter) {
+    timeLabel = `${startLabel} – 次日 ${event.endTime ?? "结束"}`;
+  } else if (event.endTime) {
+    timeLabel = `${startLabel} – ${event.endTime}`;
+  }
+
+  return {
+    event,
+    startMinutes,
+    durationMinutes,
+    top: (startMinutes / 60) * AGENDA_HOUR_HEIGHT,
+    height: Math.max(AGENDA_MIN_EVENT_HEIGHT, (durationMinutes / 60) * AGENDA_HOUR_HEIGHT),
+    compact: durationMinutes < 60,
+    compactLabel,
+    timeLabel,
+  };
+}
+
 function getTimeOfDayFraction(time: string, isEnd: boolean) {
   const [hours, minutes] = time.split(":").map(Number);
   if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return isEnd ? 1 : 0;
@@ -1507,6 +1698,17 @@ function MemoLogoIcon() {
   );
 }
 
+function AgendaEmptyIcon() {
+  return (
+    <svg width="52" height="52" viewBox="0 0 52 52" fill="none" aria-hidden="true">
+      <circle cx="26" cy="26" r="19" stroke="currentColor" strokeOpacity="0.18" strokeWidth="1.5" />
+      <circle cx="26" cy="26" r="13" stroke="currentColor" strokeOpacity="0.32" strokeWidth="1.2" strokeDasharray="2 4" />
+      <path d="M26 17.5V26l6 3.5" stroke="currentColor" strokeOpacity="0.54" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="26" cy="26" r="2.4" fill="var(--accent)" />
+    </svg>
+  );
+}
+
 function TodayIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -1523,4 +1725,3 @@ function PlusIcon() {
     </svg>
   );
 }
-
