@@ -718,7 +718,7 @@ export function CalendarModule() {
           <header className="calendar-agenda-head"><h2>{selectedDate.toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })}</h2></header>
           {allDayEvents.length > 0 && <div className="calendar-agenda-allday"><span>全天</span>{allDayEvents.map((event) => <button key={event.id} className={`calendar-agenda-event event-${event.color ?? "blue"}`} onClick={() => openEditEditor(event)}>{event.title}</button>)}</div>}
           <div className="calendar-agenda-scroll"><div className="calendar-agenda-timeline">
-            {Array.from({ length: 24 }, (_, hour) => <div className="calendar-agenda-hour" key={hour}><span>{String(hour).padStart(2, "0")}:00</span><i /></div>)}
+            {Array.from({ length: 24 }, (_, hour) => <div className="calendar-agenda-hour" key={hour}><span>{String(hour).padStart(2, "0")}:00</span><i />{[15, 30, 45].map((minute) => <b key={minute} className={`calendar-agenda-quarter q${minute}`} style={{ top: `${minute / 60 * 52}px` }} />)}</div>)}
             {timedDayEvents.map((event) => { const [hour, minute] = (event.startTime ?? "00:00").split(":").map(Number); const top = ((hour * 60 + minute) / 60) * 52; const [endHour, endMinute] = (event.endTime ?? "").split(":").map(Number); const duration = event.endTime ? Math.max(32, endHour * 60 + endMinute - hour * 60 - minute) : 60; return <button key={event.id} className={`calendar-agenda-event calendar-agenda-timed event-${event.color ?? "blue"}`} style={{ top, height: Math.max(32, duration / 60 * 52) }} onClick={() => openEditEditor(event)}><strong>{event.title}</strong></button>; })}
             {selectedDayEvents.length === 0 && <div className="calendar-agenda-empty">这一天还没有安排</div>}
           </div></div>
