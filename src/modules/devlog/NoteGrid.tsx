@@ -117,25 +117,29 @@ export function NoteGrid({
             <span>归档</span>
             <span className="devlog-sidebar-count">{archivedCount}</span>
           </button>
-          <button className="devlog-reset-btn" onClick={onResetFilters} title="重置筛选条件">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="1 4 1 10 7 10" />
-              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
-            </svg>
-            <span>重置</span>
-          </button>
-        </div>
-        <div className="devlog-time-filter">
-          {TIME_OPTIONS.map((type) => (
-            <button
-              key={type}
-              className={`devlog-time-btn ${timeFilter.type === type ? "active" : ""}`}
-              onClick={() => handleTimeClick(type)}
-            >
-              {timeFilterLabel(type)}
+          {showArchived && (
+            <button className="devlog-reset-btn" onClick={onResetFilters} title="重置筛选条件">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="1 4 1 10 7 10" />
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+              </svg>
+              <span>重置</span>
             </button>
-          ))}
+          )}
         </div>
+        {showArchived && (
+          <div className="devlog-time-filter">
+            {TIME_OPTIONS.map((type) => (
+              <button
+                key={type}
+                className={`devlog-time-btn ${timeFilter.type === type ? "active" : ""}`}
+                onClick={() => handleTimeClick(type)}
+              >
+                {timeFilterLabel(type)}
+              </button>
+            ))}
+          </div>
+        )}
         <WeeklyReport notes={reportNotes} tags={tags} progressList={progressList} />
         <div className="devlog-search-input-wrap">
           <svg className="devlog-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -156,7 +160,7 @@ export function NoteGrid({
         </button>
       </div>
 
-      {timeFilter.type === "custom" && (
+      {showArchived && timeFilter.type === "custom" && (
         <div className="devlog-custom-range">
           <input
             type="date"

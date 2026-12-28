@@ -214,6 +214,14 @@ export function DevlogPage() {
     setCustomTo("");
   }, []);
 
+  /* ── 归档模式下才使用筛选；退出时清空，避免筛选在隐藏状态下继续生效 ── */
+  function handleToggleArchived() {
+    if (showArchived) {
+      handleResetFilters();
+    }
+    setShowArchived((value) => !value);
+  }
+
   /* ── 找到当前打开的笔记 ─────────────────────────────────────── */
   const editingNote = editingNoteId ? notes.find((n) => n.id === editingNoteId) ?? null : null;
 
@@ -229,18 +237,20 @@ export function DevlogPage() {
     <div className="devlog-page">
       {/* ── 主体：左栏 + 右栏 ────────────────────────────────── */}
       <div className="devlog-main">
-        <DevlogSidebar
-          notes={notes}
-          tags={tags}
-          tagFilters={tagFilters}
-          showArchived={showArchived}
-          timeFilter={timeFilter}
-          onTagFilterChange={handleTagFilterChange}
-          onAddTag={handleAddTag}
-          onEditTag={handleEditTag}
-          onPinTag={handlePinTag}
-          onDeleteTag={handleDeleteTag}
-        />
+        {showArchived && (
+          <DevlogSidebar
+            notes={notes}
+            tags={tags}
+            tagFilters={tagFilters}
+            showArchived={showArchived}
+            timeFilter={timeFilter}
+            onTagFilterChange={handleTagFilterChange}
+            onAddTag={handleAddTag}
+            onEditTag={handleEditTag}
+            onPinTag={handlePinTag}
+            onDeleteTag={handleDeleteTag}
+          />
+        )}
         <NoteGrid
           notes={tagFilteredNotes}
           reportNotes={notes}
@@ -256,7 +266,7 @@ export function DevlogPage() {
           onCustomFromChange={setCustomFrom}
           customTo={customTo}
           onCustomToChange={setCustomTo}
-          onToggleArchived={() => setShowArchived((v) => !v)}
+          onToggleArchived={handleToggleArchived}
           onResetFilters={handleResetFilters}
           onOpenNote={(n) => setEditingNoteId(n.id)}
           onArchiveNote={handleArchiveNote}
