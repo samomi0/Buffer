@@ -417,7 +417,7 @@
 
 .vault-entry-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 288px), 1fr));
+  grid-template-columns: repeat(3, minmax(248px, 1fr));
   gap: 12px;
 }
 
@@ -445,8 +445,16 @@
 .vault-entry-card:focus-within { border-color: var(--border-strong); }
 .vault-entry-card.active { border-color: var(--accent); }
 
+.vault-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+
 .vault-card-heading {
   display: flex;
+  flex: 0 1 auto;
   min-width: 0;
   align-items: center;
   gap: 9px;
@@ -469,22 +477,9 @@
   color: var(--entry-color);
 }
 
-.vault-card-summary {
-  display: grid;
-  min-width: 0;
-  gap: 1px;
-}
-
-.vault-card-more {
-  margin-left: auto;
-  flex: none;
-  font-size: 12px;
-  color: var(--text-tertiary);
-}
-
 .vault-entry-name,
-.vault-card-type,
 .vault-capsule span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -496,63 +491,68 @@
   color: var(--text-strong);
 }
 
-.vault-card-type,
-.vault-card-tags {
+.vault-card-tags,
+.vault-card-more {
+  font-size: 11px;
   color: var(--text-tertiary);
-  font-size: 12px;
-  font-weight: 500;
+}
+
+.vault-card-more {
+  margin-left: auto;
+  flex: none;
 }
 
 .vault-card-tags {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  flex: none;
+  max-width: 44%;
 }
+.vault-card-tags button { position: relative; }
+.vault-card-tags span { flex: none; }
 
-.vault-card-tags button,
-.vault-capsule {
-  position: relative;
-}
-
-/* 一至三个字段平分整行，四个字段排成两行。 */
 .vault-card-capsules {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 6px;
-  margin-top: auto;
-}
-.vault-card-capsules:has(> :nth-child(4)) {
-  grid-auto-flow: row;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .vault-capsule {
+  --field-color: #3478df;
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
   min-width: 0;
-  padding: 0 6px;
+  padding: 0 12px;
   height: 38px;
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
-  background: var(--bg-chip);
-  color: var(--text-strong);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--field-color) 26%, transparent);
+  background: color-mix(in srgb, var(--field-color) 10%, transparent);
+  color: color-mix(in srgb, var(--field-color) 64%, var(--text-strong));
   font-size: 13px;
   font-weight: 600;
 }
-.vault-capsule svg { flex: none; color: var(--text-tertiary); }
+
+.vault-capsule:nth-child(2) { --field-color: #0d9488; }
+.vault-capsule:nth-child(3) { --field-color: #9460d8; }
+.vault-capsule:nth-child(4) { --field-color: #da7725; }
+
+/* 内置字段即使缺少前一项也保留各自的颜色。 */
+.vault-capsule[data-field="地址"],
+.vault-capsule[data-field="目录"] { --field-color: #0d9488; }
+.vault-capsule[data-field="密码"] { --field-color: #9460d8; }
+
 .vault-capsule:disabled { opacity: 0.55; cursor: default; }
 .vault-capsule:enabled:hover,
 .vault-capsule:focus-visible {
-  border-color: var(--border-focus);
-  background: var(--accent-dim);
-  color: var(--accent);
+  border-color: var(--field-color);
+  background: color-mix(in srgb, var(--field-color) 17%, transparent);
 }
-.vault-capsule:enabled:hover svg { color: currentColor; }
-.vault-capsule:enabled:active { background: var(--focus-ring-soft); }
+.vault-capsule:enabled:active {
+  background: color-mix(in srgb, var(--field-color) 25%, transparent);
+}
 
 .vault-detail-mask {
   z-index: 90;

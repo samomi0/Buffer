@@ -18,12 +18,6 @@ interface Props {
   saving?: boolean;
 }
 
-const TYPE_LABEL: Record<string, string> = {
-  server: "服务器",
-  password: "密码",
-  custom: "自定义",
-};
-
 function cardFields(entry: VaultEntry, terms: string[]) {
   if (entry.type === "custom") {
     const fields = entry.fields ?? [];
@@ -145,38 +139,35 @@ export function EntryList({
         <div className="vault-entry-grid">
           {entries.map((entry) => {
             const fields = cardFields(entry, terms);
-            const hint = entry.type === "server" ? entry.ip : entry.type === "password" ? entry.account : null;
             return (
               <article
                 key={entry.id}
                 className={`vault-entry-card ${selected === entry.id ? "active" : ""}`}
                 data-entry-type={entry.type}
               >
-                <button className="vault-card-heading" title={entry.name} onClick={() => onSelect(entry.id)}>
-                  <span className="vault-card-icon"><EntryIcon type={entry.type} /></span>
-                  <span className="vault-card-summary">
+                <div className="vault-card-header">
+                  <button className="vault-card-heading" title={entry.name} onClick={() => onSelect(entry.id)}>
+                    <span className="vault-card-icon"><EntryIcon type={entry.type} /></span>
                     <span className="vault-entry-name">{entry.name}</span>
-                    <span className="vault-card-type">{TYPE_LABEL[entry.type]}{hint && ` · ${hint}`}</span>
-                  </span>
+                  </button>
+                  {entry.tags.length > 0 && (
+                    <div className="vault-card-tags">
+                      {entry.tags.slice(0, 2).map((tag) => (
+                        <button
+                          key={tag}
+                          className="vault-entry-tag"
+                          style={tagStyle(tag)}
+                          title={`筛选标签：${tag}`}
+                          onClick={() => onFilterTag(tag)}
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                      {entry.tags.length > 2 && <span>+{entry.tags.length - 2}</span>}
+                    </div>
+                  )}
                   {fields.length > 4 && <span className="vault-card-more">另有 {fields.length - 4} 项</span>}
-                </button>
-
-                {entry.tags.length > 0 && (
-                  <div className="vault-card-tags">
-                    {entry.tags.slice(0, 3).map((tag) => (
-                      <button
-                        key={tag}
-                        className="vault-entry-tag"
-                        style={tagStyle(tag)}
-                        title={`筛选标签：${tag}`}
-                        onClick={() => onFilterTag(tag)}
-                      >
-                        {tag}
-                      </button>
-                    ))}
-                    {entry.tags.length > 3 && <span>+{entry.tags.length - 3}</span>}
-                  </div>
-                )}
+                </div>
 
                 {fields.length > 0 && (
                   <div className="vault-card-capsules">
@@ -184,6 +175,7 @@ export function EntryList({
                       <button
                         key={index}
                         className="vault-capsule"
+                        data-field={entry.type === "custom" ? undefined : field.key}
                         title={field.secret ? `复制${field.key}` : `复制${field.key} · ${field.value}`}
                         aria-label={`复制${field.key}`}
                         disabled={!field.value}
@@ -193,11 +185,7 @@ export function EntryList({
                           if (field.value) handleCopy(entry.id, field.value, field.key);
                         }}
                       >
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
-                          <rect x="8" y="8" width="13" height="13" rx="3" />
-                          <path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2" />
-                        </svg>
-                        <span>{field.key}</span>
+                        <span>{field.key}: {field.secret ? "••••••••" : field.value || "—"}</span>
                       </button>
                     ))}
                   </div>
