@@ -515,7 +515,7 @@
 .vault-card-capsules {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px 8px;
 }
 
 .vault-capsule {
@@ -525,14 +525,14 @@
   align-items: center;
   justify-content: center;
   min-width: 0;
-  padding: 0 12px;
-  height: 38px;
+  padding: 0 10px;
+  height: 32px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--field-color) 26%, transparent);
   background: color-mix(in srgb, var(--field-color) 10%, transparent);
   color: color-mix(in srgb, var(--field-color) 64%, var(--text-strong));
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .vault-capsule:nth-child(2) { --field-color: #0d9488; }
