@@ -158,6 +158,7 @@ export function EntryList({
                     <span className="vault-entry-name">{entry.name}</span>
                     <span className="vault-card-type">{TYPE_LABEL[entry.type]}{hint && ` · ${hint}`}</span>
                   </span>
+                  {fields.length > 4 && <span className="vault-card-more">另有 {fields.length - 4} 项</span>}
                 </button>
 
                 {entry.tags.length > 0 && (
@@ -199,11 +200,6 @@ export function EntryList({
                         <span>{field.key}</span>
                       </button>
                     ))}
-                    {fields.length > 4 && (
-                      <button className="vault-card-more" onClick={() => onSelect(entry.id)}>
-                        +{fields.length - 4} 项
-                      </button>
-                    )}
                   </div>
                 )}
               </article>
