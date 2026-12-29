@@ -1,4 +1,5 @@
 import type { EntryType } from "./vault.types";
+import { EntryIcon, tagStyle } from "./VaultVisuals";
 
 interface Props {
   tags: string[];
@@ -36,17 +37,20 @@ export function TagSidebar({
           className={`vault-tag-item ${selectedType === null ? "active" : ""}`}
           onClick={() => onSelectType(null)}
         >
-          <span className="vault-tag-count">{total}</span>
+          <EntryIcon type={null} />
           <span className="vault-tag-label">全部</span>
+          <span className="vault-tag-count">{total}</span>
         </button>
         {TYPE_OPTIONS.map((opt) => (
           <button
             key={opt.value}
+            data-entry-type={opt.value}
             className={`vault-tag-item ${selectedType === opt.value ? "active" : ""}`}
             onClick={() => onSelectType(opt.value)}
           >
-            <span className="vault-tag-count">{typeCounts[opt.value] ?? 0}</span>
+            <EntryIcon type={opt.value} />
             <span className="vault-tag-label">{opt.label}</span>
+            <span className="vault-tag-count">{typeCounts[opt.value] ?? 0}</span>
           </button>
         ))}
       </div>
@@ -81,10 +85,10 @@ export function TagSidebar({
               <button
                 className={`vault-tag-item vault-tag-item--filter vault-tag-item--${state}`}
                 onClick={() => onTagFilterChange(tag)}
-                title="单击筛选 · 再次点击反向"
+                title={`${tag} · 单击筛选，再次点击排除`}
               >
+                <span className="vault-entry-tag" style={tagStyle(tag)}>{tag}</span>
                 <span className="vault-tag-count">{counts[tag] ?? 0}</span>
-                <span className="vault-tag-label">{tag}</span>
                 {state === "include" && (
                   <span className="vault-tag-state-badge vault-tag-state-badge--include">+</span>
                 )}

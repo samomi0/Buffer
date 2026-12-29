@@ -1,3 +1,4 @@
+import { tagStyle } from "./VaultVisuals";
 import { useEffect, useState } from "react";
 import type { VaultEntry } from "./vault.types";
 
@@ -192,7 +193,7 @@ export function EntryDetail({ entry, onClose, onEdit, onDelete, onFilterTag, onR
               <span className="vault-detail-label">标签</span>
               <span className="vault-detail-tags">
                 {entry.tags.map((t) => (
-                  <button key={t} className="vault-entry-tag vault-entry-tag-btn" onClick={() => onFilterTag(t)}>{t}</button>
+                  <button key={t} className="vault-entry-tag vault-entry-tag-btn" style={tagStyle(t)} onClick={() => onFilterTag(t)}>{t}</button>
                 ))}
               </span>
             </div>

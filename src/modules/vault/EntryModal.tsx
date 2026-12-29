@@ -1,3 +1,4 @@
+import { tagStyle } from "./VaultVisuals";
 import { useState, useEffect } from "react";
 import type { VaultEntry, VaultData, CustomField, EntryType } from "./vault.types";
 
@@ -254,7 +255,7 @@ export function EntryModal({ entry, vaultData, onSave, onClose }: Props) {
             <label className="vault-form-label">标签</label>
             <div className="vault-tag-editor">
               {form.tags.map((t) => (
-                <span key={t} className="vault-entry-tag vault-tag-removable">
+                <span key={t} className="vault-entry-tag vault-tag-removable" style={tagStyle(t)}>
                   {t}
                   <button type="button" onClick={() => removeTag(t)}>×</button>
                 </span>

@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import { EntryIcon, tagStyle } from "./VaultVisuals";
 import type { VaultEntry } from "./vault.types";
 
 interface Props {
   entries: VaultEntry[];
   selected: string | null;
   searchQuery: string;
+  terms: string[];
+  onFilterTag: (tag: string) => void;
   onSearchChange: (q: string) => void;
   onSelect: (id: string) => void;
   onNew: () => void;
@@ -21,17 +24,15 @@ const TYPE_LABEL: Record<string, string> = {
   custom: "自定义",
 };
 
-const TYPE_COLOR: Record<string, string> = {
-  server: "var(--accent)",
-  password: "var(--success)",
-  custom: "var(--warning)",
-};
-
-function cardFields(entry: VaultEntry) {
+function cardFields(entry: VaultEntry, terms: string[]) {
   if (entry.type === "custom") {
     const fields = entry.fields ?? [];
     const pinned = fields.filter((f) => f.keyField);
-    return pinned.length ? pinned : fields;
+    if (!terms.length) return pinned.length ? pinned : fields;
+    const matches = fields.filter((field) => terms.some((term) =>
+      field.key.toLowerCase().includes(term) || (!field.secret && field.value.toLowerCase().includes(term))
+    ));
+    return [...new Set([...matches, ...(pinned.length ? pinned : fields)])];
   }
   const fields: { key: string; value?: string; secret?: boolean }[] = entry.type === "server"
     ? [{ key: "IP", value: entry.ip }, { key: "目录", value: entry.dir }]
@@ -45,31 +46,12 @@ function cardFields(entry: VaultEntry) {
   );
 }
 
-function EntryIcon({ type }: { type: VaultEntry["type"] }) {
-  return (
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      {type === "server" ? (
-        <>
-          <rect x="3" y="4" width="18" height="6" rx="2" />
-          <rect x="3" y="14" width="18" height="6" rx="2" />
-          <path d="M7 7h1m-1 10h1" />
-        </>
-      ) : type === "password" ? (
-        <>
-          <rect x="4" y="10" width="16" height="11" rx="3" />
-          <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
-        </>
-      ) : (
-        <path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm13 0v6m-3-3h6" />
-      )}
-    </svg>
-  );
-}
-
 export function EntryList({
   entries,
   selected,
   searchQuery,
+  terms,
+  onFilterTag,
   onSearchChange,
   onSelect,
   onNew,
@@ -112,7 +94,7 @@ export function EntryList({
             className="vault-search-input"
             ref={searchRef}
             aria-label="搜索密库"
-            placeholder="搜索条目，输入 # 筛选标签"
+            placeholder="搜索名称、账号或字段，空格组合关键词，# 筛选标签"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
           />
@@ -162,42 +144,66 @@ export function EntryList({
         )}
         <div className="vault-entry-grid">
           {entries.map((entry) => {
-            const fields = cardFields(entry);
+            const fields = cardFields(entry, terms);
+            const hint = entry.type === "server" ? entry.ip : entry.type === "password" ? entry.account : null;
             return (
               <article
                 key={entry.id}
                 className={`vault-entry-card ${selected === entry.id ? "active" : ""}`}
-                style={{ "--entry-color": TYPE_COLOR[entry.type] } as React.CSSProperties}
+                data-entry-type={entry.type}
               >
                 <button className="vault-card-heading" title={entry.name} onClick={() => onSelect(entry.id)}>
                   <span className="vault-card-icon"><EntryIcon type={entry.type} /></span>
-                  <span className="vault-entry-name">{entry.name}</span>
-                  <span className="vault-card-type">{TYPE_LABEL[entry.type]}</span>
+                  <span className="vault-card-summary">
+                    <span className="vault-entry-name">{entry.name}</span>
+                    <span className="vault-card-type">{TYPE_LABEL[entry.type]}{hint && ` · ${hint}`}</span>
+                  </span>
                 </button>
-
-                <div className="vault-card-capsules">
-                  {fields.slice(0, 4).map((field, index) => (
-                    <button
-                      key={index}
-                      className={`vault-capsule${field.secret ? " vault-capsule--secret" : ""}`}
-                      title={`复制${field.key}`}
-                      onClick={() => handleCopy(entry.id, field.value, field.key)}
-                      onContextMenu={(event) => {
-                        event.preventDefault();
-                        handleCopy(entry.id, field.value, field.key);
-                      }}
-                    >
-                      <span className="vault-capsule-key">{field.key}</span>
-                      <span className="vault-capsule-value">{field.secret ? "••••••••" : field.value || "—"}</span>
-                    </button>
-                  ))}
-                  {fields.length > 4 && <span className="vault-card-more">+{fields.length - 4} 项</span>}
-                </div>
 
                 {entry.tags.length > 0 && (
                   <div className="vault-card-tags">
-                    {entry.tags.slice(0, 3).map((tag) => <span key={tag}>#{tag}</span>)}
+                    {entry.tags.slice(0, 3).map((tag) => (
+                      <button
+                        key={tag}
+                        className="vault-entry-tag"
+                        style={tagStyle(tag)}
+                        title={`筛选标签：${tag}`}
+                        onClick={() => onFilterTag(tag)}
+                      >
+                        {tag}
+                      </button>
+                    ))}
                     {entry.tags.length > 3 && <span>+{entry.tags.length - 3}</span>}
+                  </div>
+                )}
+
+                {fields.length > 0 && (
+                  <div className="vault-card-capsules">
+                    {fields.slice(0, 4).map((field, index) => (
+                      <button
+                        key={index}
+                        className="vault-capsule"
+                        title={field.secret ? `复制${field.key}` : `复制${field.key} · ${field.value}`}
+                        aria-label={`复制${field.key}`}
+                        disabled={!field.value}
+                        onClick={() => handleCopy(entry.id, field.value, field.key)}
+                        onContextMenu={(event) => {
+                          event.preventDefault();
+                          if (field.value) handleCopy(entry.id, field.value, field.key);
+                        }}
+                      >
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+                          <rect x="8" y="8" width="13" height="13" rx="3" />
+                          <path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2" />
+                        </svg>
+                        <span>{field.key}</span>
+                      </button>
+                    ))}
+                    {fields.length > 4 && (
+                      <button className="vault-card-more" onClick={() => onSelect(entry.id)}>
+                        +{fields.length - 4} 项
+                      </button>
+                    )}
                   </div>
                 )}
               </article>

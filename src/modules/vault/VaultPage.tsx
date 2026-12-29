@@ -18,7 +18,7 @@ const PWD_KEY = "vault-master-password";
 function parseSearchTokens(query: string) {
   const tagMatches = Array.from(query.matchAll(/#([^\s#]+)/g)).map((match) => match[1].trim());
   const text = query.replace(/#([^\s#]+)/g, " ").replace(/\s+/g, " ").trim();
-  return { tags: tagMatches, text };
+  return { tags: tagMatches, terms: text.toLowerCase().split(" ").filter(Boolean) };
 }
 
 function readStoredPassword(): string | null {
@@ -309,15 +309,14 @@ export function VaultPage() {
       });
     }
 
-    if (searchTokens.text.trim()) {
-      const q = searchTokens.text.toLowerCase();
+    if (searchTokens.terms.length) {
       list = list.filter((e) => {
         const haystack = [
           e.name, e.note, e.ip, e.dir, e.osType,
           e.url, e.account, ...e.tags,
-          ...(e.fields ?? []).map((f) => f.key + " " + f.value),
+          ...(e.fields ?? []).map((f) => f.secret ? f.key : f.key + " " + f.value),
         ].join(" ").toLowerCase();
-        return haystack.includes(q);
+        return searchTokens.terms.every((term) => haystack.includes(term));
       });
     }
 
@@ -398,6 +397,8 @@ export function VaultPage() {
           entries={filtered}
           selected={selectedId}
           searchQuery={searchQuery}
+          terms={searchTokens.terms}
+          onFilterTag={handleTagFilterChange}
           onSearchChange={setSearchQuery}
           onSelect={setSelectedId}
           onNew={() => setEditingEntry("new")}
