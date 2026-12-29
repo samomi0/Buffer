@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import type { DevlogNote, DevlogTag } from "./devlog.types";
 import { TimeFilter, getDateRange, timeFilterLabel, TIME_OPTIONS } from "./devlog.types";
 import { NoteCard } from "./NoteCard";
@@ -51,6 +51,7 @@ export function NoteGrid({
   onTogglePinned,
 }: Props) {
   const [search, setSearch] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
 
   // Ctrl+N shortcut
   useEffect(() => {
@@ -147,16 +148,32 @@ export function NoteGrid({
           </svg>
           <input
             className="devlog-search-input"
-            placeholder="搜索笔记..."
+            ref={searchRef}
+            placeholder="搜索标题、正文或标签"
+            aria-label="搜索笔记"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
           {search && (
-            <button className="devlog-search-clear" onClick={() => setSearch("")}>×</button>
+            <button
+              className="devlog-search-clear"
+              aria-label="清空搜索"
+              onClick={() => {
+                setSearch("");
+                searchRef.current?.focus();
+              }}
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
           )}
         </div>
         <button className="devlog-new-btn" onClick={onNewNote} title="新建笔记 (Ctrl+N)">
-          + 新建
+          <svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <path d="M5 12h14M12 5v14" />
+          </svg>
+          新建
         </button>
       </div>
 

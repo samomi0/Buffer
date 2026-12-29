@@ -6,7 +6,8 @@
 .note-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.42);
+  background: rgba(15, 23, 42, 0.3);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -19,8 +20,9 @@
   width: min(860px, 94vw);
   height: min(82vh, 740px);
   background: var(--bg-surface);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(var(--ink-rgb), 0.08);
+  border-radius: 16px;
+  box-shadow: 0 18px 56px rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -29,7 +31,8 @@
 /* ── 头部 ───────────────────────────────────────────────────────── */
 .note-modal-header {
   flex-shrink: 0;
-  padding: 14px 18px 10px;
+  padding: 16px 20px 12px;
+  background: linear-gradient(120deg, var(--bg-subtle), var(--bg-card));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -43,9 +46,9 @@
 
 .note-modal-title-input {
   flex: 1;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
-  color: var(--text);
+  color: var(--text-strong);
   border: none;
   background: transparent;
   outline: none;
@@ -67,7 +70,7 @@
   border-radius: 100px;
   white-space: nowrap;
 }
-.note-modal-save-badge--saved  { color: var(--text-muted); }
+.note-modal-save-badge--saved  { color: var(--text-tertiary); }
 .note-modal-save-badge--saving { color: var(--accent); background: var(--accent-dim); }
 .note-modal-save-badge--error  { color: var(--danger); background: rgba(220,38,38,.08); }
 
@@ -262,6 +265,7 @@
   box-shadow: 0 1px 4px rgba(0,0,0,.12);
 }
 .note-modal-body:hover .note-modal-editor-fullscreen-btn,
+.note-modal-editor-fullscreen-btn:focus-visible,
 .note-modal--fullscreen .note-modal-editor-fullscreen-btn { opacity: 1; }
 .note-modal-editor-fullscreen-btn:hover { background: var(--bg-hover); color: var(--text); }
 

@@ -3,7 +3,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent, Ref } from "reac
 import { createPortal } from "react-dom";
 import type { DevlogNote, DevlogTag } from "./devlog.types";
 import type { DevlogProgress } from "../../core/stores/appStore";
-import { NoteCard, extractPreviewText } from "./NoteCard";
+import { CardTags, NoteCard, extractPreviewText } from "./NoteCard";
 
 /* 无状态列的标识 key（不可能与真实进度 id 冲突）。作为普通列之一参与排序，默认在首位。 */
 export const NO_STATUS_KEY = "__no_status__";
@@ -84,19 +84,10 @@ function DragGhostCard({ note, tags, width, height, initialTransform, innerRef }
     >
       <div className="devlog-card-title">{note.title}</div>
       {preview && <div className="devlog-card-preview">{preview}</div>}
-      {noteTags.length > 0 && (
-        <div className="devlog-card-tags">
-          {noteTags.map((t) => (
-            <span
-              key={t.id}
-              className="devlog-tag-capsule"
-              style={{ background: `${t.color}1a`, color: t.color, border: `1px solid ${t.color}50` }}
-            >
-              {t.name}
-            </span>
-          ))}
-        </div>
-      )}
+      <div className="devlog-card-footer">
+        <CardTags tags={noteTags} />
+        <div className="devlog-card-actions" aria-hidden />
+      </div>
     </div>
   );
 }
@@ -399,7 +390,7 @@ export function NoteBoard({
           >
             {/* 标题淡色层（其底边随下方卡片区圆角矩形的圆角走） */}
             <div className="devlog-board-col-tint" aria-hidden />
-            {/* 列头：淡色底 + 列色标题，按住拖动可调整顺序 */}
+            {/* 列头：淡色底 + 状态圆点，按住拖动可调整顺序 */}
             <div
               className="devlog-board-col-header"
               onPointerDown={(e) => handleColPointerDown(e, col.key)}
