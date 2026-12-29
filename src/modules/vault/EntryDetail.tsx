@@ -10,95 +10,69 @@ interface Props {
   onRecordUsage?: (id: string) => void;
 }
 
-function SecretField({ value, onCopy }: { value: string; onCopy?: () => void }) {
-  const [visible, setVisible] = useState(false);
-  const [copied, setCopied] = useState(false);
-
-  function copy() {
-    navigator.clipboard.writeText(value).then(() => {
-      setCopied(true);
-      onCopy?.();
-      setTimeout(() => setCopied(false), 1500);
-    });
-  }
-
-  return (
-    <span className="vault-secret-field">
-      <span className="vault-secret-value">
-        {visible ? value : "••••••••"}
-      </span>
-      <button
-        className="vault-secret-btn"
-        onClick={() => setVisible((v) => !v)}
-        title={visible ? "隐藏" : "显示"}
-      >
-        {visible ? (
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-            <line x1="1" y1="1" x2="23" y2="23" />
-          </svg>
-        ) : (
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-            <circle cx="12" cy="12" r="3" />
-          </svg>
-        )}
-      </button>
-      <button className="vault-secret-btn" onClick={copy} title="复制">
-        {copied ? (
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2.5">
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        ) : (
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-          </svg>
-        )}
-      </button>
-    </span>
-  );
-}
-
-function CopyableValue({ label, value, onCopy }: { label: string; value: string; onCopy?: () => void }) {
-  const [copied, setCopied] = useState(false);
-  function copy() {
-    navigator.clipboard.writeText(value).then(() => {
-      setCopied(true);
-      onCopy?.();
-      setTimeout(() => setCopied(false), 1500);
-    });
-  }
-  return (
-    <span className="vault-copyable-value">
-      <span className="vault-detail-value">{value}</span>
-      <button className="vault-copy-btn" onClick={copy} title={`复制 ${label}`}>
-        {copied ? (
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2.5">
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        ) : (
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-          </svg>
-        )}
-      </button>
-    </span>
-  );
-}
-
 function Field({ label, value, secret, onCopy }: { label: string; value: string; secret?: boolean; onCopy?: () => void }) {
+  const [visible, setVisible] = useState(false);
+  const [feedback, setFeedback] = useState<"copied" | "error" | null>(null);
+
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      setFeedback("error");
+      return;
+    }
+    setFeedback("copied");
+    onCopy?.();
+  }
+
   if (!value) return null;
   return (
     <div className="vault-detail-field">
       <span className="vault-detail-label">{label}</span>
-      {secret ? (
-        <SecretField value={value} onCopy={onCopy} />
-      ) : (
-        <CopyableValue label={label} value={value} onCopy={onCopy} />
-      )}
+      <span className="vault-copyable-value">
+        <span className={secret ? "vault-secret-value" : "vault-detail-value"}>
+          {secret && !visible ? "••••••••" : value}
+        </span>
+        {secret && (
+          <button
+            className="vault-secret-btn"
+            onClick={() => setVisible((v) => !v)}
+            title={visible ? "隐藏" : "显示"}
+          >
+            {visible ? (
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </svg>
+            ) : (
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            )}
+          </button>
+        )}
+        {feedback === "error" && <span className="vault-copy-error" role="alert">复制失败</span>}
+        <button className="vault-copy-btn" onClick={copy} title={feedback === "copied" ? "已复制" : `复制${label}`}>
+          {feedback === "copied" ? (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--success)" strokeWidth="2.5">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+          )}
+        </button>
+      </span>
     </div>
   );
 }
@@ -190,7 +164,7 @@ export function EntryDetail({ entry, onClose, onEdit, onDelete, onFilterTag, onR
           </div>
         </div>
 
-        <div className="vault-detail-body">
+        <div className="vault-detail-body" key={entry.id}>
           {entry.type === "server" && (
             <>
               <Field label="IP 地址" value={entry.ip ?? ""} onCopy={handleCopyField} />
@@ -208,7 +182,7 @@ export function EntryDetail({ entry, onClose, onEdit, onDelete, onFilterTag, onR
           {entry.type === "custom" && entry.fields && entry.fields.length > 0 && (
             <>
               {entry.fields.map((f, i) => (
-                <Field key={i} label={f.key} value={f.value} secret={f.secret} onCopy={handleCopyField} />
+                <Field key={`${i}:${f.key}`} label={f.key} value={f.value} secret={f.secret} onCopy={handleCopyField} />
               ))}
             </>
           )}

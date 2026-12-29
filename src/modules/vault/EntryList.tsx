@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { VaultEntry } from "./vault.types";
 
 interface Props {
@@ -27,35 +27,41 @@ const TYPE_COLOR: Record<string, string> = {
   custom: "var(--warning)",
 };
 
-const CAPSULE_PALETTE = [
-  { bg: "rgba(37,99,235,.08)", text: "#1d4ed8" },
-  { bg: "rgba(22,163,74,.08)", text: "#15803d" },
-  { bg: "rgba(124,58,237,.08)", text: "#7c3aed" },
-  { bg: "rgba(234,88,12,.08)", text: "#ea580c" },
-  { bg: "rgba(219,39,119,.08)", text: "#db2777" },
-  { bg: "rgba(13,148,136,.08)", text: "#0f766e" },
-  { bg: "rgba(79,70,229,.08)", text: "#4f46e5" },
-  { bg: "rgba(180,83,9,.08)", text: "#b45309" },
-  { bg: "rgba(2,132,199,.08)", text: "#0369a1" },
-  { bg: "rgba(202,138,4,.08)", text: "#a16207" },
-  { bg: "rgba(190,24,93,.08)", text: "#9d174d" },
-  { bg: "rgba(5,150,105,.08)", text: "#047857" },
-];
-
-function capsuleColor(key: string) {
-  let hash = 2166136261;
-  for (let i = 0; i < key.length; i++) {
-    hash ^= key.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
+function cardFields(entry: VaultEntry) {
+  if (entry.type === "custom") {
+    const fields = entry.fields ?? [];
+    const pinned = fields.filter((f) => f.keyField);
+    return pinned.length ? pinned : fields;
   }
-  return CAPSULE_PALETTE[Math.abs(hash) % CAPSULE_PALETTE.length];
+  const fields: { key: string; value?: string; secret?: boolean }[] = entry.type === "server"
+    ? [{ key: "IP", value: entry.ip }, { key: "目录", value: entry.dir }]
+    : [
+        { key: "账号", value: entry.account },
+        { key: "地址", value: entry.url },
+        { key: "密码", value: entry.password, secret: true },
+      ];
+  return fields.flatMap(({ key, value, secret }) =>
+    value ? [{ key, value, secret }] : []
+  );
 }
 
-function TagIcon() {
+function EntryIcon({ type }: { type: VaultEntry["type"] }) {
   return (
-    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-      <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
-      <line x1="7" y1="7" x2="7.01" y2="7" />
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {type === "server" ? (
+        <>
+          <rect x="3" y="4" width="18" height="6" rx="2" />
+          <rect x="3" y="14" width="18" height="6" rx="2" />
+          <path d="M7 7h1m-1 10h1" />
+        </>
+      ) : type === "password" ? (
+        <>
+          <rect x="4" y="10" width="16" height="11" rx="3" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2" />
+        </>
+      ) : (
+        <path d="M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm13 0v6m-3-3h6" />
+      )}
     </svg>
   );
 }
@@ -73,16 +79,27 @@ export function EntryList({
   onRecordUsage,
   saving,
 }: Props) {
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ message: string; id: number } | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const copyId = useRef(0);
 
-  const handleCopy = useCallback((id: string, text: string, label: string, event: React.MouseEvent) => {
-    event.stopPropagation();
-    event.preventDefault();
-    navigator.clipboard.writeText(text);
-    onRecordUsage?.(id);
-    setToast(label);
-    setTimeout(() => setToast(null), 1500);
-  }, [onRecordUsage]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  async function handleCopy(entryId: string, value: string, label: string) {
+    const id = ++copyId.current;
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      if (id === copyId.current) setToast({ message: "复制失败，请重试", id });
+      return;
+    }
+    if (id === copyId.current) setToast({ message: `已复制${label}`, id });
+    onRecordUsage?.(entryId);
+  }
 
   return (
     <div className="vault-list-panel">
@@ -93,10 +110,26 @@ export function EntryList({
           </svg>
           <input
             className="vault-search-input"
-            placeholder="搜索…"
+            ref={searchRef}
+            aria-label="搜索密库"
+            placeholder="搜索条目，输入 # 筛选标签"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
           />
+          {searchQuery && (
+            <button
+              className="vault-search-clear"
+              aria-label="清空搜索"
+              onClick={() => {
+                onSearchChange("");
+                searchRef.current?.focus();
+              }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
+          )}
         </div>
         <button className="vault-new-btn" onClick={onNew} title="新增条目">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -128,141 +161,52 @@ export function EntryList({
           </div>
         )}
         <div className="vault-entry-grid">
-        {entries.map((e) => (
-          <article
-            key={e.id}
-            className={`vault-entry-card ${selected === e.id ? "active" : ""}`}
-            onClick={() => onSelect(e.id)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onSelect(e.id);
-              }
-            }}
-          >
-            {/* top bar — type + tag icon + tag */}
-            <div
-              className="vault-card-bar"
-              style={{ borderLeftColor: TYPE_COLOR[e.type] }}
-            >
-              <span className="vault-card-bar-type" style={{ color: TYPE_COLOR[e.type] }}>
-                {TYPE_LABEL[e.type]}
-              </span>
-              <span className="vault-card-bar-tag">
-                <TagIcon />
-                {e.tags.length > 0 ? (
-                  <span className="vault-card-tag-list">
-                    {e.tags.map((t) => (
-                      <span key={t} className="vault-card-tag-pill">{t}</span>
-                    ))}
-                  </span>
-                ) : "无标签"}
-              </span>
-            </div>
+          {entries.map((entry) => {
+            const fields = cardFields(entry);
+            return (
+              <article
+                key={entry.id}
+                className={`vault-entry-card ${selected === entry.id ? "active" : ""}`}
+                style={{ "--entry-color": TYPE_COLOR[entry.type] } as React.CSSProperties}
+              >
+                <button className="vault-card-heading" title={entry.name} onClick={() => onSelect(entry.id)}>
+                  <span className="vault-card-icon"><EntryIcon type={entry.type} /></span>
+                  <span className="vault-entry-name">{entry.name}</span>
+                  <span className="vault-card-type">{TYPE_LABEL[entry.type]}</span>
+                </button>
 
-            {/* body — name + key capsules */}
-            <div className="vault-card-body">
-              <div className="vault-entry-name">{e.name}</div>
-              <div className="vault-card-capsules">
-                {e.type === "server" && (
-                  <>
-                    {e.ip && (() => { const c = capsuleColor("IP"); return (
-                      <span
-                        className="vault-capsule"
-                        style={{ color: c.text, background: c.bg }}
-                        onClick={(ev) => handleCopy(e.id, e.ip!, "IP", ev)}
-                        onContextMenu={(ev) => handleCopy(e.id, e.ip!, "IP", ev)}
-                        title="左键/右键复制"
-                      >
-                        IP: {e.ip}
-                      </span>
-                    );})()}
-                    {e.dir && (() => { const c = capsuleColor("目录"); return (
-                      <span
-                        className="vault-capsule"
-                        style={{ color: c.text, background: c.bg }}
-                        onClick={(ev) => handleCopy(e.id, e.dir!, "目录", ev)}
-                        onContextMenu={(ev) => handleCopy(e.id, e.dir!, "目录", ev)}
-                        title="左键/右键复制"
-                      >
-                        目录: {e.dir}
-                      </span>
-                    );})()}
-                  </>
+                <div className="vault-card-capsules">
+                  {fields.slice(0, 4).map((field, index) => (
+                    <button
+                      key={index}
+                      className={`vault-capsule${field.secret ? " vault-capsule--secret" : ""}`}
+                      title={`复制${field.key}`}
+                      onClick={() => handleCopy(entry.id, field.value, field.key)}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        handleCopy(entry.id, field.value, field.key);
+                      }}
+                    >
+                      <span className="vault-capsule-key">{field.key}</span>
+                      <span className="vault-capsule-value">{field.secret ? "••••••••" : field.value || "—"}</span>
+                    </button>
+                  ))}
+                  {fields.length > 4 && <span className="vault-card-more">+{fields.length - 4} 项</span>}
+                </div>
+
+                {entry.tags.length > 0 && (
+                  <div className="vault-card-tags">
+                    {entry.tags.slice(0, 3).map((tag) => <span key={tag}>#{tag}</span>)}
+                    {entry.tags.length > 3 && <span>+{entry.tags.length - 3}</span>}
+                  </div>
                 )}
-                {e.type === "password" && (
-                  <>
-                    {e.account && (() => { const c = capsuleColor("账号"); return (
-                      <span
-                        className="vault-capsule"
-                        style={{ color: c.text, background: c.bg }}
-                        onClick={(ev) => handleCopy(e.id, e.account!, "账号", ev)}
-                        onContextMenu={(ev) => handleCopy(e.id, e.account!, "账号", ev)}
-                        title="左键/右键复制"
-                      >
-                        账号: {e.account}
-                      </span>
-                    );})()}
-                    {e.url && (() => { const c = capsuleColor("地址"); return (
-                      <span
-                        className="vault-capsule"
-                        style={{ color: c.text, background: c.bg }}
-                        onClick={(ev) => handleCopy(e.id, e.url!, "地址", ev)}
-                        onContextMenu={(ev) => handleCopy(e.id, e.url!, "地址", ev)}
-                        title="左键/右键复制"
-                      >
-                        地址: {e.url}
-                      </span>
-                    );})()}
-                    {e.password && (() => { const c = capsuleColor("密码"); return (
-                      <span
-                        className="vault-capsule vault-capsule--secret"
-                        style={{ color: c.text, background: c.bg }}
-                        onClick={(ev) => handleCopy(e.id, e.password!, "密码", ev)}
-                        onContextMenu={(ev) => handleCopy(e.id, e.password!, "密码", ev)}
-                        title="左键/右键复制"
-                      >
-                        密码: ••••••••
-                      </span>
-                    );})()}
-                  </>
-                )}
-                {e.type === "custom" && (e.fields ?? []).length > 0 && (() => {
-                  const keyFields = (e.fields ?? []).filter((f) => f.keyField);
-                  const display = keyFields.length > 0 ? keyFields : (e.fields ?? []);
-                  return (
-                    <>
-                      {display.slice(0, 4).map((f) => {
-                        const c = capsuleColor(f.key);
-                        return (
-                          <span
-                            key={f.key}
-                            className={`vault-capsule ${f.secret ? "vault-capsule--secret" : ""}`}
-                            style={{ color: c.text, background: c.bg }}
-                            onClick={(ev) => handleCopy(e.id, f.value, f.key, ev)}
-                            onContextMenu={(ev) => handleCopy(e.id, f.value, f.key, ev)}
-                            title="左键/右键复制"
-                          >
-                            {f.key}: {f.secret ? "••••••••" : f.value || "—"}
-                          </span>
-                        );
-                      })}
-                      {display.length > 4 && (
-                        <span className="vault-capsule vault-capsule--more">+{display.length - 4} 项</span>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-            </div>
-          </article>
-        ))}
+              </article>
+            );
+          })}
         </div>
       </div>
       {toast && (
-        <div className="vault-copy-toast">已复制 {toast}</div>
+        <div className="vault-copy-toast" key={toast.id} role="status">{toast.message}</div>
       )}
     </div>
   );
