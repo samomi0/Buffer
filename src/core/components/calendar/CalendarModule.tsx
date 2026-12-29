@@ -115,12 +115,15 @@ const MONTH_NAMES = [
   "一月", "二月", "三月", "四月", "五月", "六月",
   "七月", "八月", "九月", "十月", "十一月", "十二月",
 ];
-const EVENT_COLORS: EventColor[] = ["blue", "green", "orange", "red", "purple", "teal", "pink", "cyan"];
+const EVENT_COLORS: [EventColor, string][] = [
+  ["blue", "蓝色"], ["green", "绿色"], ["orange", "橙色"], ["red", "红色"],
+  ["purple", "紫色"], ["teal", "草绿"], ["pink", "粉色"], ["cyan", "琥珀色"],
+];
 const MONTH_WINDOW_BEFORE = 3;
 const MONTH_WINDOW_AFTER = 5;
 const MAX_CELL_EVENTS = 3;
-const AGENDA_HOUR_HEIGHT = 52;
-const AGENDA_MIN_EVENT_HEIGHT = 36;
+const AGENDA_HOUR_HEIGHT = 64;
+const AGENDA_MIN_EVENT_HEIGHT = 16;
 const MINUTES_PER_DAY = 24 * 60;
 
 export function CalendarModule() {
@@ -435,6 +438,7 @@ export function CalendarModule() {
   // 格子垂直居中（格子的垂直中线 = 日历可视区域高度的一半）。
   // 不先跳到月初，避免“从上到下”的抖动。
   const goToToday = () => {
+    setSelectedDay(todayKey);
     const monthStart = startOfMonth(today);
     ensureMonthAvailable(monthStart);
     requestAnimationFrame(() => {
@@ -719,10 +723,7 @@ export function CalendarModule() {
   const selectedDate = parseDateKey(selectedDay);
   const selectedDayEvents = events.filter((event) => overlapsDay(event, selectedDay));
   const allDayEvents = selectedDayEvents.filter((event) => !event.startTime);
-  const agendaItems = selectedDayEvents
-    .filter((event) => event.startTime)
-    .map((event) => buildAgendaTimedItem(event, selectedDay))
-    .sort((a, b) => a.startMinutes - b.startMinutes || a.durationMinutes - b.durationMinutes);
+  const agendaItems = layoutAgenda(selectedDayEvents.filter((event) => event.startTime), selectedDay);
   const agendaKey = agendaItems
     .map(({ event }) => `${event.id}:${event.startDate}:${event.startTime}:${event.endDate ?? ""}:${event.endTime ?? ""}`)
     .join("|");
@@ -735,14 +736,19 @@ export function CalendarModule() {
     if (agendaItems.length === 0) return;
     const scroller = agendaScrollRef.current;
     if (!scroller) return;
-    const focusMinutes = isSelectedToday
-      ? nowMinutes - 120
-      : agendaItems[0].startMinutes - 60;
+    // 今天优先展示进行中或下一项，全部结束时仍能看到最后一项。
+    const focusItem = isSelectedToday
+      ? agendaItems.find((item) => item.startMinutes + item.durationMinutes > nowMinutes)
+        ?? agendaItems[agendaItems.length - 1]
+      : agendaItems[0];
+    const { startMinutes, durationMinutes } = focusItem;
+    const anchor = isSelectedToday
+      ? Math.min(Math.max(nowMinutes, startMinutes), startMinutes + durationMinutes)
+      : startMinutes;
+    const lead = Math.min(isSelectedToday ? 120 : 60, scroller.clientHeight * 0.4);
+    const target = (anchor / 60) * AGENDA_HOUR_HEIGHT - lead;
     const maxScroll = scroller.scrollHeight - scroller.clientHeight;
-    scroller.scrollTop = Math.max(
-      0,
-      Math.min((focusMinutes / 60) * AGENDA_HOUR_HEIGHT, maxScroll)
-    );
+    scroller.scrollTop = Math.max(0, Math.min(target, maxScroll));
     // 只在切换日期、日程内容变化或跨天时重新定位，不打断用户手动滚动。
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDay, agendaKey, isSelectedToday]);
@@ -750,9 +756,14 @@ export function CalendarModule() {
   return (
     <section className="calendar-shell" ref={shellRef}>
       <aside className="calendar-sidebar">
-        <section className="calendar-day-agenda frosted" aria-label="当天日程">
+        <section
+          className="calendar-day-agenda frosted"
+          aria-label="当天日程"
+          style={{ "--agenda-hour-height": `${AGENDA_HOUR_HEIGHT}px` } as React.CSSProperties}
+        >
           <header className="calendar-agenda-head">
-            <h2>{selectedDate.toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })}</h2>
+            <h2>{selectedDate.toLocaleDateString("zh-CN", { month: "long", day: "numeric" })}</h2>
+            <span>{selectedDate.toLocaleDateString("zh-CN", { weekday: "long" })}</span>
           </header>
           {allDayEvents.length > 0 && (
             <div className="calendar-agenda-allday">
@@ -783,10 +794,8 @@ export function CalendarModule() {
               <div className="calendar-agenda-timeline">
                 {Array.from({ length: 24 }, (_, hour) => (
                   <div className="calendar-agenda-hour" key={hour}>
-                    {hour % 2 === 0 && (
-                      <span>{String(hour).padStart(2, "0")}:00</span>
-                    )}
-                    <i />
+                    <span>{String(hour).padStart(2, "0")}:00</span>
+                    <i aria-hidden="true" />
                   </div>
                 ))}
                 {isSelectedToday && (
@@ -802,27 +811,17 @@ export function CalendarModule() {
                   return (
                     <button
                       key={event.id}
-                      className={[
-                        "calendar-agenda-event",
-                        "calendar-agenda-timed",
-                        item.compact ? "is-compact" : "",
-                        `event-${event.color ?? "blue"}`,
-                      ].filter(Boolean).join(" ")}
-                      style={{ top: item.top, height: item.height }}
-                      title={event.title}
+                      className={`calendar-agenda-event calendar-agenda-timed event-${event.color ?? "blue"}`}
+                      style={{
+                        top: item.top,
+                        height: item.height,
+                        "--lane": item.lane,
+                        "--lanes": item.lanes,
+                      } as React.CSSProperties}
+                      title={`${event.title}\n${item.timeLabel}`}
                       onClick={() => openEditEditor(event)}
                     >
-                      {item.compact ? (
-                        <span className="calendar-agenda-timed-line">
-                          <span className="calendar-agenda-timed-time">{item.compactLabel}</span>
-                          <strong>{event.title}</strong>
-                        </span>
-                      ) : (
-                        <>
-                          <strong>{event.title}</strong>
-                          <span className="calendar-agenda-timed-time">{item.timeLabel}</span>
-                        </>
-                      )}
+                      <strong>{event.title}</strong>
                     </button>
                   );
                 })}
@@ -966,7 +965,7 @@ export function CalendarModule() {
           <div className="calendar-main-nav">
             <button
               className="calendar-main-add-btn"
-              onClick={() => openCreateEditor(todayKey)}
+              onClick={() => openCreateEditor(selectedDay)}
               title="新建事件"
             >
               <PlusIcon />
@@ -974,8 +973,8 @@ export function CalendarModule() {
             <button onClick={() => scrollToMonth(addMonths(focusMonth, -1))} title="上个月">
               <ChevronLeft />
             </button>
-            <button className="calendar-main-today-btn" onClick={goToToday} title="今天">
-              {formatCompactDate(today)}
+            <button className="calendar-main-today-btn" onClick={goToToday} title={`回到今天 · ${todayKey}`}>
+              今天
             </button>
             <button onClick={() => scrollToMonth(addMonths(focusMonth, 1))} title="下个月">
               <ChevronRight />
@@ -1043,10 +1042,18 @@ export function CalendarModule() {
                         >
                           <div className="calendar-grid-dayhead">
                             <span className="calendar-grid-daynum">{day.date.getDate()}</span>
-                            <button className="calendar-cell-add" title="新建事件" aria-label="新建事件" onClick={(event) => { event.stopPropagation(); openCreateEditor(day.key); }}><PlusIcon /></button>
-                            {day.events.length > 0 && (
-                              <span className="calendar-grid-daycount">{day.events.length}</span>
-                            )}
+                            <button
+                              className="calendar-cell-add"
+                              title="新建事件"
+                              aria-label={`在 ${day.key} 新建事件`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setSelectedDay(day.key);
+                                openCreateEditor(day.key);
+                              }}
+                            >
+                              <PlusIcon />
+                            </button>
                           </div>
 
                           <div className={`calendar-grid-events ${hasSpan ? "has-span" : ""}`.trim()}>
@@ -1054,6 +1061,7 @@ export function CalendarModule() {
                               <button
                                 key={`${day.key}-${event.id}`}
                                 className={`calendar-event-pill event-${event.color ?? "blue"}`}
+                                title={[event.title, formatEventChipTime(event, day.key)].filter(Boolean).join("\n")}
                                 onClick={(mouseEvent) => {
                                   mouseEvent.stopPropagation();
                                   openEditEditor(event);
@@ -1086,7 +1094,7 @@ export function CalendarModule() {
                             marginLeft: `${span.startOffsetPercent}%`,
                             width: `${span.widthPercent}%`,
                           }}
-                          title={span.event.title}
+                          title={`${span.event.title}\n${span.event.startDate} ${span.event.startTime ?? ""} – ${span.event.endDate} ${span.event.endTime ?? ""}`}
                           onClick={() => openEditEditor(span.event)}
                         >
                           <EventTimeLabel label={formatEventSpanTime(span)} />
@@ -1117,6 +1125,7 @@ export function CalendarModule() {
                 <span>标题</span>
                 <input
                   type="text"
+                  autoFocus
                   value={editor.draft.title}
                   onChange={(event) => updateDraft("title", event.target.value)}
                   placeholder="例如：Review PR"
@@ -1161,13 +1170,22 @@ export function CalendarModule() {
               <label>
                 <span>颜色</span>
                 <div className="calendar-color-row">
-                  {EVENT_COLORS.map((color) => (
+                  {EVENT_COLORS.map(([color, name]) => (
                     <button
                       key={color}
                       type="button"
                       className={`calendar-color-dot event-${color} ${editor.draft.color === color ? "active" : ""}`}
+                      aria-pressed={editor.draft.color === color}
+                      aria-label={name}
+                      title={name}
                       onClick={() => updateDraft("color", color)}
-                    />
+                    >
+                      {editor.draft.color === color && (
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <path d="m5 12 4 4L19 6" />
+                        </svg>
+                      )}
+                    </button>
                   ))}
                 </div>
               </label>
@@ -1386,10 +1404,31 @@ type AgendaTimedItem = {
   durationMinutes: number;
   top: number;
   height: number;
-  compact: boolean;
-  compactLabel: string;
+  lane: number;
+  lanes: number;
   timeLabel: string;
 };
+
+/** 将可视区域相交的事件分组，每组内复用已结束事件的列。 */
+function layoutAgenda(events: CalendarEvent[], day: string) {
+  const items = events.map((event) => buildAgendaTimedItem(event, day))
+    .sort((a, b) => a.top - b.top || b.height - a.height);
+  const laneEnds: number[] = [];
+  let groupStart = 0;
+  function finishGroup(end: number) {
+    for (let i = groupStart; i < end; i++) items[i].lanes = laneEnds.length;
+    groupStart = end;
+    laneEnds.length = 0;
+  }
+  items.forEach((item, index) => {
+    if (laneEnds.every((end) => end <= item.top)) finishGroup(index);
+    const free = laneEnds.findIndex((end) => end <= item.top);
+    item.lane = free < 0 ? laneEnds.length : free;
+    laneEnds[item.lane] = item.top + item.height;
+  });
+  finishGroup(items.length);
+  return items;
+}
 
 /** 时间字符串转当天分钟数；非法值返回 null，交给调用方兜底 */
 function toMinutes(value: string | undefined) {
@@ -1414,17 +1453,14 @@ function buildAgendaTimedItem(event: CalendarEvent, dayKey: string): AgendaTimed
   }
   const durationMinutes = endMinutes - startMinutes;
   const startLabel = event.startTime ?? "";
-  let compactLabel = startLabel;
   let timeLabel = startLabel;
 
   if (continuesBefore && continuesAfter) {
-    compactLabel = "进行中";
     timeLabel = "跨多天 · 进行中";
   } else if (continuesBefore) {
-    compactLabel = event.endTime ? `至 ${event.endTime}` : "继续";
-    timeLabel = event.endTime ? `昨天开始 · 至 ${event.endTime}` : "昨天开始";
+    timeLabel = `${startDate} ${startLabel} 开始${event.endTime ? ` · 至 ${event.endTime}` : ""}`;
   } else if (continuesAfter) {
-    timeLabel = `${startLabel} – 次日 ${event.endTime ?? "结束"}`;
+    timeLabel = `${startLabel} – ${endDate} ${event.endTime ?? "结束"}`;
   } else if (event.endTime) {
     timeLabel = `${startLabel} – ${event.endTime}`;
   }
@@ -1435,8 +1471,8 @@ function buildAgendaTimedItem(event: CalendarEvent, dayKey: string): AgendaTimed
     durationMinutes,
     top: (startMinutes / 60) * AGENDA_HOUR_HEIGHT,
     height: Math.max(AGENDA_MIN_EVENT_HEIGHT, (durationMinutes / 60) * AGENDA_HOUR_HEIGHT),
-    compact: durationMinutes < 60,
-    compactLabel,
+    lane: 0,
+    lanes: 1,
     timeLabel,
   };
 }
@@ -1466,7 +1502,12 @@ function formatEventSpanTime(span: CalendarEventSpan) {
 /** 事件时间标签：全天（没有具体时间）时不显示任何标记 */
 function EventTimeLabel({ label }: { label: string | null }) {
   if (!label) return null;
-  return <span className="calendar-event-time">{label}</span>;
+  const [start, end] = label.split("-");
+  return (
+    <span className="calendar-event-time">
+      {start}{end && <span className="calendar-event-end">–{end}</span>}
+    </span>
+  );
 }
 
 function formatEventChipTime(event: CalendarEvent, dayKey: string) {
@@ -1606,13 +1647,6 @@ function formatMonthTitle(date: Date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   return `${y}年${m}月`;
-}
-
-function formatCompactDate(date: Date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}${m}${d}`;
 }
 
 function formatDateKey(date: Date) {
