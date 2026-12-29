@@ -709,10 +709,11 @@
   max-width: 100%;
   text-overflow: ellipsis;
   overflow: hidden;
-  background: color-mix(in srgb, var(--tag-color) 12%, var(--bg-card));
-  color: color-mix(in srgb, var(--tag-color) 62%, var(--text-strong));
-  border-radius: 6px;
-  padding: 2px 7px;
+  background: color-mix(in srgb, var(--tag-color) 10%, transparent);
+  color: var(--tag-color);
+  border: 1px solid color-mix(in srgb, var(--tag-color) 31%, transparent);
+  border-radius: 999px;
+  padding: 1px 8px;
   line-height: 16px;
 }
 
