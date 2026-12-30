@@ -15,6 +15,7 @@ import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
 import { common, createLowlight } from "lowlight";
 import { ColorPicker } from "./ColorPicker";
 import { TableGridPicker } from "./TableGridPicker";
+import { createClipboardSerializer, serializeClipboardText } from "./clipboardSerialization";
 import "./RichTextEditor.css";
 
 /* ── Syntax highlighting ─────────────────────────────────────── */
@@ -116,6 +117,8 @@ export function RichTextEditor({
     content: initialContent,
     onUpdate: ({ editor: e }) => onChange(e.getJSON()),
     editorProps: {
+      clipboardSerializer: createClipboardSerializer(),
+      clipboardTextSerializer: (slice) => serializeClipboardText(slice),
       transformPastedHTML(html: string) {
         // Strip <a> and <img> tags, keep inner text
         return html
